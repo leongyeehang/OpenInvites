@@ -21,7 +21,8 @@ for upgrades, backups, and the password reset command.
 ## 1. Get the deployment files
 
 Three files make an instance: `compose.yaml` (the app, Postgres, and Caddy), `Caddyfile`, and
-`.env`, which holds every setting. Put them in a directory of their own:
+`.env`, which holds every setting. A fourth, `backup.sh`, keeps it safe. Put them in a directory of
+their own:
 
 ```sh
 mkdir openinvites && cd openinvites
@@ -30,6 +31,7 @@ base=https://raw.githubusercontent.com/leongyeehang/OpenInvites/$release/deploy
 curl -fsSL -o compose.yaml "$base/compose.yaml"
 curl -fsSL -o Caddyfile "$base/Caddyfile"
 curl -fsSL -o .env "$base/.env.example"
+curl -fsSL -o backup.sh "$base/backup.sh" && chmod +x backup.sh
 ```
 
 ## 2. Fill in `.env`
@@ -100,7 +102,8 @@ That is a running instance. From here:
 
 - Put your privacy policy and terms of use in place of the placeholders
   ([configuration.md, "Privacy policy and terms of use"](configuration.md#privacy-policy-and-terms-of-use)).
-- Set up backups ([upgrade-backup.md](upgrade-backup.md#backups)).
+- Set up backups: `./backup.sh` takes one and `./backup.sh check` proves it restores
+  ([upgrade-backup.md](upgrade-backup.md#backups)).
 
 ## What runs where
 

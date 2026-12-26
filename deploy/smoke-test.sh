@@ -9,8 +9,9 @@
 # loopback). Both health checks must pass: Postgres answering, and the app having migrated its
 # database. Then it calls /api/health through the published port, checks the app runs as a
 # user other than root, that the picture library loads on this machine's architecture, and
-# that the password reset command reaches the database. The project and its volumes are removed
-# afterwards, pass or fail.
+# that the password reset command reaches the database. Last, backup.sh takes a backup of it, with
+# one host in it, and proves that it restores. The project and its volumes are removed afterwards,
+# pass or fail.
 set -euo pipefail
 
 image="${1:?Usage: deploy/smoke-test.sh <image>}"
@@ -27,7 +28,7 @@ cleanup() {
 }
 trap cleanup EXIT
 
-cp "$deploy/compose.yaml" "$deploy/Caddyfile" "$work/"
+cp "$deploy/compose.yaml" "$deploy/Caddyfile" "$deploy/backup.sh" "$work/"
 cat >"$work/.env" <<EOF
 OPENINVITES_IMAGE=$image
 POSTGRES_PASSWORD=$(secret)
@@ -60,5 +61,13 @@ echo "The password reset command:"
 reset="$(compose exec -T app node scripts/reset-password.mjs nobody@example.org 2>&1 || true)"
 echo "$reset"
 test "$reset" = "No host has the email nobody@example.org"
+
+echo "A backup, and the proof that it restores:"
+compose exec -T db psql -qU openinvites -d openinvites \
+  -c "insert into \"user\" (id, name, email, email_verified) values (gen_random_uuid(), 'Sam', 'sam@example.org', true)"
+COMPOSE_PROJECT_NAME="$project" "$work/backup.sh"
+checked="$(COMPOSE_PROJECT_NAME="$project" "$work/backup.sh" check)"
+echo "$checked"
+grep -q "It holds 1 host account," <<<"$checked"
 
 echo "Smoke test passed"

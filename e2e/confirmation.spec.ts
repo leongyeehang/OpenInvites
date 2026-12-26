@@ -112,6 +112,8 @@ test("the calendar file counts up with each change", async ({ page, browser, req
   const host = await createPublished(browser, request, "ics-sequence", EVENT);
   const sequence = async () => Number((await (await page.request.get(`${host.link}/calendar.ics`)).text()).match(/^SEQUENCE:(\d+)/m)![1]);
   const before = await sequence();
+  // The count is in whole seconds, and the event was published just now.
+  await page.waitForTimeout(1_000);
   await setWhen(host.page, { start: "2027-03-07T19:00" });
   expect(await sequence()).toBeGreaterThan(before);
   await host.context.close();

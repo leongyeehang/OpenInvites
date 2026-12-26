@@ -5,7 +5,7 @@ Run every command here in the directory that holds `compose.yaml` and `.env`
 
 ## Upgrading
 
-Take a backup first (below). Then:
+Take a backup first, with `./backup.sh` ([below](#backups)). Then:
 
 ```sh
 docker compose pull
@@ -35,6 +35,13 @@ a newer copy may move it to a later one: that needs nothing more than `docker co
 Going back to an older release after a newer one has migrated the database is not supported.
 Restore the backup you took before upgrading instead, as in
 [Going back to an older release](#going-back-to-an-older-release).
+
+### Upgrading to 0.12
+
+No migration: the database is as 0.11 left it, and 0.11 can be put back by itself.
+
+- **One new file, `backup.sh`,** which takes a backup and proves that it restores. Fetch it beside
+  `compose.yaml` as [below](#backups). Backups you take by hand work as they did.
 
 ### Upgrading to 0.11
 
@@ -367,7 +374,56 @@ An instance is four things:
 | `.env` | Next to `compose.yaml` | A copy, kept as secret as the file. Without the same `AUTH_SECRET` every host is signed out; without `POSTGRES_PASSWORD` a restored database cannot be opened. |
 | Certificates | The `caddy-data` volume | Nothing: Caddy gets new ones on its own. |
 
-To back up the database and the pictures:
+`backup.sh` keeps the first three. Fetch it once, into the directory that holds `compose.yaml`:
+
+```sh
+release=main   # or the release you run, such as v1.2.3
+curl -fsSL -o backup.sh https://raw.githubusercontent.com/leongyeehang/OpenInvites/$release/deploy/backup.sh
+chmod +x backup.sh
+```
+
+Then, whenever you want a backup:
+
+```sh
+./backup.sh
+```
+
+The site stays up while it runs. The backup is a directory of its own under `backups/`, named for the
+time: the database, the pictures, `.env`, the deployment files, and a checksum of each. A backup that
+fails part-way is removed, and the command says why.
+
+**Prove that it restores:**
+
+```sh
+./backup.sh check
+```
+
+That restores the newest backup (or the one you name after `check`) into a throwaway copy of the site,
+starts it, says how many hosts, events and replies came back and whether every picture and video is
+there, and removes the copy. The copy cannot act as your site: it has no way out to the internet and
+none of your settings, so it sends no mail. It needs room on the disk for a second copy of the
+database and pictures while it runs. Check one now and then, and before every upgrade.
+
+**Keep a copy off this machine**, or the disk that takes the site takes its backups with it. To run it
+every night, call it from cron, which mails you what it prints if it fails:
+
+```
+30 3 * * * cd /home/you/openinvites && ./backup.sh > /dev/null
+```
+
+Nothing removes old backups: delete the ones you no longer want.
+
+Keep backups as private as the instance itself. Each holds `.env`, with every secret in it, and every
+host's and guest's details. It also holds the edit links of the replies made through personal invite
+links: an invite's token is stored as it is, so whoever has a copy of the database can open those
+replies and change them.
+
+With `STORAGE_BACKEND=s3` the pictures stay in your bucket, which the script does not back up: use the
+provider's own tools.
+
+### By hand
+
+The same two files, without the script:
 
 ```sh
 mkdir -p backups
@@ -394,19 +450,15 @@ If you run a worker container, stop and start it with the app (`docker compose s
 
 Either way, check that neither file is empty (`ls -l backups`) before you rely on it.
 
-Keep the files somewhere other than this machine. To run it every night, put those commands in a
-script and call it from cron.
-
-Keep the dumps as private as the instance itself. Besides every host's and guest's details, a dump
-holds the edit links of the replies made through personal invite links: an invite's token is
-stored as it is, so whoever has a copy of the database can open those replies and change them.
-
 ## Restoring
 
 On a fresh machine, or after losing the volumes:
 
-1. Put `compose.yaml`, `Caddyfile`, your saved `.env`, and any `compose.override.yaml` in a
-   directory, with the backup files in `backups/` beside them.
+1. Make a directory for the site, with the backup in `backups/` inside it. From a backup
+   `backup.sh` took, copy its `compose.yaml`, `Caddyfile`, `.env`, `backup.sh` and any
+   `compose.override.yaml` up beside `backups/`; its database is `openinvites.dump` and its pictures
+   `uploads.tar.gz`, to put in place of the names below. From one taken by hand, put your saved
+   copies there. `./backup.sh check` works on the new machine too, before you begin.
 2. Start only the database, and load the dump into it:
    ```sh
    docker compose up -d --wait db

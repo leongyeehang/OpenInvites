@@ -123,6 +123,10 @@ For current comparisons, check [Partiful](https://help.partiful.com/en-us/articl
 - **Faster onboarding, in part:** a kind of event picked before publishing sets the usual choices. A draft before registration is not built.
 - **Quieter management views:** solid panels on a tint from the event's poster.
 
+### Built for 0.12
+
+- **`backup.sh`:** one command takes a backup, and another proves that it restores, in a throwaway copy with no way out to the internet ([spec](../../.scratch/recovery/spec.md)).
+
 Not started: anything with AI, which the founder wants to discuss first, and a hosted service.
 
 ## Engineering findings
@@ -135,7 +139,7 @@ Observations from the baseline, and where each stands in 0.10.
 - **First account becomes the operator: done in 0.10.** Only the setup link in the log creates it.
 - **Product accuracy: done in part.** The dashboard says who said they were going (0.10). A personal link still counts a request as an open.
 - **Operations: open.** Rate limits and upload parts still assume one app container. The upgrade guide covers the extra disk that full-size photos take.
-- **Ownership: done in part.** Downloading an album and keeping events for ever are built. Restoring a backup on a fresh machine has not been rehearsed for 0.9.
+- **Ownership: done in part.** Downloading an album and keeping events for ever are built. A 0.8.1 site of 98 events was restored by the guide and upgraded to 0.11 on 26 December 2026, and all of it came back; from 0.12 an operator can prove their own.
 
 The baseline's own table:
 
@@ -164,7 +168,7 @@ The baseline's own table:
 | 0.9 | Built: trustworthy media access, RSVP and mail reliability, changes that reach guests, album download. Left for later: album boundaries |
 | 0.10 | Built: what needs a host's attention, past guests, a bring list, calendars that follow, a keepsake page, webhooks, the setup link |
 | 0.11 | Built: one place to run an event, with its people, updates, album and settings |
-| 0.12 | Operators can prove recovery |
+| 0.12 | Built, not released: operators can prove recovery |
 | Not placed | The event page adapts over time, which 0.11 was first to be |
 | 1.0 | Real gatherings and independent installations validate the release |
 | Later | Repeat gatherings, private circles, integrations and sustainable managed hosting |
