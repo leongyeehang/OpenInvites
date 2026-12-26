@@ -1,7 +1,6 @@
 # OpenInvites 0.9.0
 
-Draft of the GitHub release note for tag v0.9.0, for the maintainer to paste when the release is
-published (docs/releasing.md). Nothing here is tagged or published yet.
+The GitHub release note for tag v0.9.0 (docs/releasing.md).
 
 **Trust and memories.** This release is about two promises: that a guest who replied knows where
 they stand, and that what a party leaves behind is kept, at full size, for the people it is for.
