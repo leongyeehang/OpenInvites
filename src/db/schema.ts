@@ -346,14 +346,14 @@ export const event = pgTable(
     albumKeepCamera: boolean("album_keep_camera").notNull().default(false),
     albumOrder: albumOrder("album_order").notNull().default("added"),
     // Whether the host writes each invited guest a letter (M6 spec, "Personal letters"). Set only
-    // from the Invites page, never by the Settings sheet, whose every save posts every setting.
+    // from Invite people, by its own switch, and in no part of Settings.
     lettersEnabled: boolean("letters_enabled").notNull().default(false),
     // Whether the event page opens only to the people on its invite list (M6 spec, "Invite-only
     // events"). Off for every event until a host turns it on.
     inviteOnly: boolean("invite_only").notNull().default(false),
     // When the hosts are reminded to empty the album or keep it (M7 ticket 09; album/reminders.ts):
     // so many days after the event ends, null never; and when they were, so it happens once. Neither
-    // is on the Settings sheet's form, which posts every field on every change (plan ruling 9).
+    // is in the settings' form (events/form.ts): each has an action of its own (plan ruling 9).
     albumReminderDays: integer("album_reminder_days"),
     albumRemindedAt: timestamp("album_reminded_at", { withTimezone: true }),
     // The album vote (M8 ticket 10; voting/voting.ts): off until a host starts it, then open or

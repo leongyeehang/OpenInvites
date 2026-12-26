@@ -1,6 +1,6 @@
 import type { FeatureId } from "@/features";
 import { clipRichText, EMPTY_RICH_TEXT, MAX_HREF, parseRichText, type RichText } from "@/rich-text/rich-text";
-import type { GuestListVisibility } from "@/rsvps/visibility";
+import { GUEST_LIST_VISIBILITIES, type GuestListVisibility } from "@/rsvps/visibility";
 import type { Layout } from "@/themes/theme";
 import { REGISTRY } from "./registry";
 
@@ -59,6 +59,9 @@ export type ArrangementChange =
   | { type: "style"; key: string; style: SectionStyle }
   | { type: "rename"; key: string; heading: string | null }
   | { type: "audience"; visibility: "always" | "afterReply" }
+  // Who sees the guest list, off included, in one step, from the Settings page: `from` is what the
+  // page was showing, so that one left open cannot show names a host has hidden since.
+  | { type: "guestList"; from: GuestListVisibility; to: GuestListVisibility }
   | { type: "addNote" | "addLinks"; id: string; after: string | null; heading: string | null }
   | { type: "editNote"; key: string; body: RichText }
   | { type: "editLinks"; key: string; links: SectionLink[] }
@@ -68,6 +71,7 @@ export type ArrangementError =
   | "unreadable"
   | "unknownSection"
   | "notOffered"
+  | "changedMeanwhile"
   | "tooManySections"
   | "headingTooLong"
   | "noteTooLong"
@@ -341,6 +345,10 @@ export function parseArrangementChange(posted: unknown, makeId: () => string): P
     }
     case "audience":
       return raw.visibility === "always" || raw.visibility === "afterReply" ? { ok: true, change: { type: "audience", visibility: raw.visibility } } : unreadable;
+    case "guestList": {
+      const [from, to] = [raw.from, raw.to].map((value) => GUEST_LIST_VISIBILITIES.find((each) => each === value));
+      return from && to ? { ok: true, change: { type: "guestList", from, to } } : unreadable;
+    }
     case "addNote":
     case "addLinks": {
       if (raw.after !== undefined && raw.after !== null && typeof raw.after !== "string") return unreadable;
@@ -375,7 +383,7 @@ export function applyArrangementChange(arrangement: Arrangement, layout: Layout,
   const done = (): Applied => ({ ok: true, arrangement: { sections } });
   const refused = (error: ArrangementError): Applied => ({ ok: false, error });
 
-  if (change.type === "audience") return done();
+  if (change.type === "audience" || change.type === "guestList") return done();
 
   // addNote and addLinks, the changes that name no section yet.
   if ("id" in change) {
@@ -448,8 +456,10 @@ export function applyArrangementChange(arrangement: Arrangement, layout: Layout,
 // 1). Who sees Who's coming is a choice only while the list is on, as the Arrange sheet offers it,
 // since choosing would switch the list on: a sheet left open from before it was switched off may
 // still post one, and it must not show every guest's name to whoever has the link. The server asks
-// this under the event's row lock, before the change is applied.
+// this under the event's row lock, before the change is applied. The Settings page may choose any of
+// the three, off included, but only from what the event still has.
 export function refusedBySwitches(switches: Switches, change: ArrangementChange): ArrangementError | undefined {
+  if (change.type === "guestList") return switches.guestListVisibility === change.from ? undefined : "changedMeanwhile";
   return change.type === "audience" && switches.guestListVisibility === "hidden" ? "notOffered" : undefined;
 }
 
@@ -458,6 +468,7 @@ export function refusedBySwitches(switches: Switches, change: ArrangementChange)
 // "after you reply", the default.
 export function switchesAfter(switches: Switches, change: ArrangementChange): Switches {
   if (change.type === "audience") return { ...switches, guestListVisibility: change.visibility };
+  if (change.type === "guestList") return { ...switches, guestListVisibility: change.to };
   if (change.type !== "toggle") return switches;
   switch (change.key) {
     case "letter":

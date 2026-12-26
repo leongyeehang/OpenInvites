@@ -7,7 +7,7 @@ import { listAwards } from "./repository";
 import { albumOpenTo, awardsOrDefault, tiebreakHeld, votingState } from "./voting";
 import { VotingBlock } from "./voting-block";
 
-// The album vote's place in the editor's Settings sheet (M8 ticket 10): the Voting block, with the
+// The album vote's place on the event's Album page (M8 ticket 10): the Voting block, with the
 // vote as it stands, whether the album is open for it to start, and whether guests see who added
 // each item (ticket 11); the awards (ticket 13), Favourite alone while none is made, each with its
 // name as shown (the translated "Favourite" for none); and who may vote and the closing time, in

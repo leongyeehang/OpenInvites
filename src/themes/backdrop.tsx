@@ -19,12 +19,15 @@ import type { Effect } from "./theme";
 // text, so legibility.ts, which solves the glass against the backdrop, needs no change for them.
 // Under reduced motion neither is drawn.
 //
+// `contained` fills what it is put in, the band across the top of an event's management pages
+// (workspace/frame.tsx), in place of the screen.
+//
 // `still` is the backdrop of every page that is not an event page (site-page.tsx; M8 spec,
 // "Glass", "Still"): the same at rest, but its blobs never drift and it draws no effect.
-export function Backdrop({ theme, effect, still = false }: { theme: ResolvedTheme; effect: Effect; still?: boolean }) {
+export function Backdrop({ theme, effect, still = false, contained = false }: { theme: ResolvedTheme; effect: Effect; still?: boolean; contained?: boolean }) {
   const { background } = theme;
   return (
-    <div aria-hidden data-slot="backdrop" className="grain fixed inset-0 -z-10 overflow-hidden bg-theme-base">
+    <div aria-hidden data-slot="backdrop" className={cn("grain inset-0 -z-10 overflow-hidden bg-theme-base", contained ? "absolute" : "fixed")}>
       {background.kind === "photo" ? (
         <>
           <div className="absolute -inset-32 bg-cover bg-center blur-3xl" style={{ backgroundImage: `url(${background.src})` }} />

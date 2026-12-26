@@ -2,7 +2,7 @@ import sharp from "sharp";
 import { expectNoSeriousViolations } from "./axe";
 import { hostWithShelves } from "./dashboard";
 import {
-  addSection,
+  savedAfter, openSettings, openPerson, home, addSection,
   arrange,
   arrangeWholePage,
   chooseLayout,
@@ -22,7 +22,7 @@ import {
   setSchedule,
   toEditor,
   writeLink,
-  writeNote,
+  writeNote
 } from "./events";
 import { homeBar, openHome } from "./home";
 import { latestMailTo, newHost, openAccountMenu, OPERATOR, PASSWORD, signIn, signUpVerified } from "./hosts";
@@ -71,7 +71,7 @@ async function chooseTone(editor: Page, request: APIRequestContext, link: string
 
 // The host posts an announcement from the event's announcements page.
 async function announce(hostPage: Page, manage: string, text: string) {
-  await hostPage.goto(`${manage}/announcements`);
+  await hostPage.goto(`${home(manage)}/updates`);
   const message = hostPage.getByLabel("Message");
   await message.fill(text);
   await hostPage.getByRole("button", { name: "Send", exact: true }).click();
@@ -178,8 +178,8 @@ test("a host's own pages: the dashboard, the account page and its menu, New even
   await page.goto("/dashboard");
   await expectNoSeriousViolations(page, "the dashboard, with an event");
 
-  await page.goto(`${manage}/share`);
-  await expect(page.getByRole("heading", { level: 1, name: "Share this event" })).toBeVisible();
+  await page.goto(`${home(manage)}/invite`);
+  await expect(page.getByRole("heading", { level: 1, name: "Invite people" })).toBeVisible();
   await expectNoSeriousViolations(page, "the share screen");
 
   // One guest answers, so the list has someone on it.
@@ -196,9 +196,17 @@ test("a host's own pages: the dashboard, the account page and its menu, New even
   await expect(sheet.getByText("You’re going!")).toBeVisible();
   await guest.close();
 
-  await page.goto(`${manage}/guests`);
+  await page.goto(home(manage));
+  await expect(page.getByRole("region", { name: "Who is coming" })).toContainText("1 person expected");
+  await expectNoSeriousViolations(page, "the Overview, one guest going");
+  await page.goto(`${home(manage)}/settings`);
+  await expect(page.getByRole("heading", { level: 1, name: "Settings" })).toBeVisible();
+  await expectNoSeriousViolations(page, "Settings, every part folded");
+  await page.goto(`${home(manage)}/people`);
   await expect(page.getByText("Priya Nair")).toBeVisible();
   await expectNoSeriousViolations(page, "the guest list");
+  await openPerson(page, "Priya Nair");
+  await expectNoSeriousViolations(page, "a guest's panel");
   await page.getByRole("button", { name: "Edit" }).click();
   await expectNoSeriousViolations(page, "the guest list, editing a guest");
 });
@@ -223,9 +231,24 @@ const EDITOR_SHEETS: [name: string, opener: (page: Page) => Locator][] = [
   ["When", (page) => page.getByRole("button", { name: /^When:/ })],
   ["Where", (page) => page.getByRole("button", { name: /^Where:/ })],
   ["About", (page) => page.getByRole("button", { name: /^About:/ })],
-  ["Settings", (page) => page.getByRole("navigation", { name: "Design the invitation" }).getByRole("button", { name: "Settings" })],
   ["More", (page) => page.getByRole("button", { name: "More" })],
 ];
+
+// What the sheet over the invitation held is now a page (event workspace spec): a draft's Settings,
+// every part open and a question added, then the page that sets it up as it is published.
+test("a draft's Settings, every part open, and the page that publishes it", async ({ page, request }) => {
+  test.slow();
+  await signUpVerified(page, request, "a11y-draft-settings");
+  await createDraft(page, EVENT);
+  const settings = await openSettings(page);
+  await settings.getByRole("button", { name: "Add a question" }).click();
+  await expectNoSeriousViolations(page, "a draft's Settings, every part open");
+  await page.goto(`${home(page)}/people`);
+  await expectNoSeriousViolations(page, "a draft's People, nobody yet");
+  await page.goto(`${home(page)}/publish`);
+  await expect(page.getByRole("button", { name: "Publish", exact: true })).toBeVisible();
+  await expectNoSeriousViolations(page, "the page that sets an event up");
+});
 
 for (const [name, opener] of EDITOR_SHEETS) {
   test(`the editor's ${name} sheet, on a blank invitation`, async ({ page, request }) => {
@@ -235,7 +258,6 @@ for (const [name, opener] of EDITOR_SHEETS) {
     await expect(page.getByRole("textbox", { name: "Event title" })).toBeVisible({ timeout: 20_000 });
     await opener(page).click();
     await expect(page.getByRole("dialog", { name })).toBeVisible();
-    if (name === "Settings") await page.getByRole("button", { name: "Add a question" }).click();
     await expectNoSeriousViolations(page, `the editor's ${name} sheet`);
     await page.keyboard.press("Escape");
     await expect(page.getByRole("dialog", { name })).toBeHidden();
@@ -333,13 +355,13 @@ test("an event's pages on a picture poster: its guest list, invites, share, host
   await pickDesign(host.page, "Poster", "Poster", "Disco", "Gallery");
   const manage = host.page.url();
   for (const [path, heading] of [
-    ["guests", "Guest list"],
-    ["invites", "Invites"],
-    ["share", "Share this event"],
+    ["people", "People"],
+    ["invite", "Invite people"],
+    ["settings", "Settings"],
     ["hosts", "Hosts"],
-    ["announcements", "Announcements"],
+    ["updates", "Updates"],
   ] as const) {
-    await host.page.goto(`${manage}/${path}`);
+    await host.page.goto(`${home(manage)}/${path}`);
     await expect(host.page.getByRole("heading", { level: 1, name: heading })).toBeVisible();
     await expect(host.page.locator('[data-slot="backdrop"] [style*="disco-ball-copy"]')).toHaveCount(1);
     await expectNoSeriousViolations(host.page, `the event's ${path} page, on the Disco poster`);
@@ -350,7 +372,7 @@ test("an event's pages on a picture poster: its guest list, invites, share, host
 // M8 ticket 23: the notice a guest meets on a link the host has reset (M8 ticket 18).
 test("the page a link the host has reset leads to", async ({ page, browser, request }) => {
   const host = await createPublished(browser, request, "a11y-retired", SIMPLE);
-  await host.page.goto(`${host.page.url()}/share`);
+  await host.page.goto(`${home(host.page.url())}/settings`);
   await host.page.getByRole("button", { name: "Reset the link" }).click();
   await host.page.getByRole("button", { name: "Reset it" }).click();
   await expect(host.page.getByText(host.link, { exact: true })).toHaveCount(0, { timeout: 15_000 });
@@ -560,7 +582,7 @@ test("the Thread layout: the event page, each turn of the conversation and the d
   request,
 }) => {
   test.setTimeout(240_000);
-  const host = await createPublished(browser, request, "a11y-thread", { ...EVENT, layout: "Thread" });
+  const host = await createPublished(browser, request, "a11y-thread", { ...EVENT, layout: "Thread", email: "none" });
   const manage = host.page.url();
   await announce(host.page, manage, "The gate code is 1234.");
   await host.page.goto(host.link);
@@ -639,12 +661,11 @@ test("the Thread arranged, its announcements above the schedule", async ({ brows
   await host.page.goto(manage);
   await arrange(host.page, async (sheet) => {
     const up = sheet.getByRole("button", { name: "Move Announcements up" });
-    await up.click();
-    await expect(sheet.locator('[aria-live="polite"]')).toHaveText("Announcements, 5 of 9");
-    await up.click();
-    await expect(sheet.locator('[aria-live="polite"]')).toHaveText("Announcements, 4 of 9");
-    await up.click();
-    await expect(sheet.locator('[aria-live="polite"]')).toHaveText("Announcements, 3 of 9");
+    // Each saved before the next, so that the guest below finds all three.
+    for (const place of [5, 4, 3]) {
+      await savedAfter(host.page, () => up.click());
+      await expect(sheet.locator('[aria-live="polite"]')).toHaveText(`Announcements, ${place} of 9`);
+    }
   });
   const guest = await browser.newContext();
   const page = await guest.newPage();
@@ -821,8 +842,8 @@ test("the announcements page: empty, a reminder drafted, an announcement posted,
   const host = await createPublished(browser, request, "a11y-announcements", SIMPLE);
   const page = host.page;
   const manage = page.url();
-  await page.goto(`${manage}/announcements`);
-  await expect(page.getByRole("heading", { level: 1, name: "Announcements" })).toBeVisible();
+  await page.goto(`${home(manage)}/updates`);
+  await expect(page.getByRole("heading", { level: 1, name: "Updates" })).toBeVisible();
   await expectNoSeriousViolations(page, "the announcements page, none posted");
 
   await page.getByRole("button", { name: "Send a reminder now" }).click();
@@ -833,7 +854,7 @@ test("the announcements page: empty, a reminder drafted, an announcement posted,
   await expect(page.getByRole("status")).toBeVisible();
   await expectNoSeriousViolations(page, "the announcements page, one posted");
 
-  await page.getByRole("button", { name: /^Delete the announcement from / }).click();
+  await page.getByRole("button", { name: /^Delete the update from / }).click();
   await expect(page.getByRole("alertdialog")).toBeVisible();
   await expectNoSeriousViolations(page, "the announcements page, the delete dialog");
   await host.context.close();
@@ -847,7 +868,7 @@ test("the hosts page and the co-host link page, as the owner, a co-host, a signe
   test.setTimeout(180_000);
   const owner = await createPublished(browser, request, "a11y-owner", SIMPLE);
   const manage = owner.page.url();
-  await owner.page.goto(`${manage}/hosts`);
+  await owner.page.goto(`${home(manage)}/hosts`);
   await expect(owner.page.getByRole("heading", { level: 1, name: "Hosts" })).toBeVisible();
   await expectNoSeriousViolations(owner.page, "the hosts page, the owner alone");
   await owner.page.getByRole("button", { name: "Make a co-host link" }).click();
@@ -873,11 +894,11 @@ test("the hosts page and the co-host link page, as the owner, a co-host, a signe
   await expect(coHost.getByRole("button", { name: "Accept" })).toBeVisible();
   await expectNoSeriousViolations(coHost, "the co-host link page, a host about to accept");
   await coHost.getByRole("button", { name: "Accept" }).click();
-  await expect(coHost).toHaveURL(manage, { timeout: 15_000 });
-  await expectNoSeriousViolations(coHost, "the manage page, as a co-host");
+  await expect(coHost).toHaveURL(home(manage), { timeout: 15_000 });
+  await expectNoSeriousViolations(coHost, "the Overview, as a co-host");
   await coHost.goto("/dashboard");
   await expectNoSeriousViolations(coHost, "the dashboard, with a co-hosted event");
-  await coHost.goto(`${manage}/hosts`);
+  await coHost.goto(`${home(manage)}/hosts`);
   await expect(coHost.getByRole("button", { name: "Leave this event" })).toBeVisible();
   await expectNoSeriousViolations(coHost, "the hosts page, as a co-host");
 
@@ -885,7 +906,7 @@ test("the hosts page and the co-host link page, as the owner, a co-host, a signe
   await expect(visitorPage.getByText("This co-host link has already been used. Ask the host for a new one.")).toBeVisible();
   await expectNoSeriousViolations(visitorPage, "the co-host link page, used");
 
-  await owner.page.goto(`${manage}/hosts`);
+  await owner.page.goto(`${home(manage)}/hosts`);
   await owner.page.getByRole("button", { name: "Make a co-host link" }).click();
   await expect(owner.page.getByRole("textbox", { name: "Co-host link" })).toBeVisible({ timeout: 15_000 });
   await owner.page.reload();
@@ -1067,8 +1088,8 @@ test("the Poster asking for a phone number, the confirmation that shows it, and 
   await expect(page.getByText("Phone: (02) 555-1234", { exact: true })).toBeVisible({ timeout: 15_000 });
   await expectNoSeriousViolations(page, "the Poster's confirmation, with the phone number");
 
-  await host.page.goto(`${host.page.url()}/guests`);
-  await expect(host.page.getByRole("region", { name: /^Going/ }).getByText("(02) 555-1234", { exact: true })).toBeVisible();
+  const panel = await openPerson(host.page, "Priya Nair", "going");
+  await expect(panel.getByText("(02) 555-1234", { exact: true })).toBeVisible();
   await expectNoSeriousViolations(host.page, "the host's guest list, a guest's phone number shown");
   await page.context().close();
   await host.context.close();
@@ -1083,13 +1104,12 @@ for (const layout of LAYOUTS) {
     request,
   }) => {
     test.setTimeout(240_000);
-    const host = await createPublished(browser, request, `a11y-standing-${layout.toLowerCase()}`, { ...inLayout(layout), capacity: "1", approval: true });
-    const guests = `${host.page.url()}/guests`;
-    // The host's word on a reply waiting for it, and the section it lands in.
-    const decide = async (name: string, button: "Approve" | "Decline", lands: RegExp) => {
-      await host.page.goto(guests);
-      await host.page.getByRole("region", { name: /^Waiting for approval/ }).getByRole("listitem").filter({ hasText: name }).getByRole("button", { name: button }).click();
-      await expect(host.page.getByRole("region", { name: lands }).getByText(name)).toBeVisible({ timeout: 15_000 });
+    const host = await createPublished(browser, request, `a11y-standing-${layout.toLowerCase()}`, { ...inLayout(layout), email: "none", capacity: "1", approval: true });
+    // The host's word on a reply waiting for it, and where it leaves them.
+    const decide = async (name: string, button: "Approve" | "Decline", lands: string) => {
+      const panel = await openPerson(host.page, name, "pending");
+      await panel.getByRole("button", { name: button }).click();
+      await expect(panel.locator("h2 + p")).toContainText(lands, { timeout: 15_000 });
     };
     const [arjun, bea, chen] = [await newGuest(browser), await newGuest(browser), await newGuest(browser)];
     const where = `the ${layout}`;
@@ -1097,7 +1117,7 @@ for (const layout of LAYOUTS) {
     // Arjun takes the one place once the host approves him.
     await replyGoing(arjun, layout, host.link, "Arjun Rao");
     await expect(standing(arjun, layout, "Arjun", "pending")).toBeVisible({ timeout: 15_000 });
-    await decide("Arjun Rao", "Approve", /^Going/);
+    await decide("Arjun Rao", "Approve", "Going");
 
     // Bea finds the event full, then waits for the host; so does Chen.
     await bea.goto(host.link);
@@ -1109,13 +1129,14 @@ for (const layout of LAYOUTS) {
     await replyGoing(chen, layout, host.link, "Chen Wei");
     await expect(standing(chen, layout, "Chen", "pending")).toBeVisible({ timeout: 15_000 });
 
-    await host.page.goto(guests);
-    await expect(host.page.getByRole("heading", { name: "Waiting for approval (2)" })).toBeVisible();
+    await host.page.goto(`${home(host.page)}/people?show=pending`);
+    await expect(host.page.getByRole("button", { name: "Approve all 2" })).toBeVisible();
     await expectNoSeriousViolations(host.page, `${where}'s guest list, two replies waiting for approval`);
 
     // Approved, Bea waits for a place; Chen is declined.
-    await decide("Bea Lim", "Approve", /^Waitlist/);
-    await decide("Chen Wei", "Decline", /^Declined/);
+    await decide("Bea Lim", "Approve", "Waitlist");
+    await decide("Chen Wei", "Decline", "Declined");
+    await host.page.goto(`${home(host.page)}/people`);
     await expectNoSeriousViolations(host.page, `${where}'s guest list, with the waitlist and a reply declined`);
     await bea.reload();
     if (layout === "Poster") await openMyReply(bea);
@@ -1131,17 +1152,16 @@ for (const layout of LAYOUTS) {
   });
 }
 
-// Personal invite links (ticket 08): the invites page with none made, an invite refused, one made
-// with its link to copy, its invitation sent, and its delete dialog; and the guest list's Invited
-// section.
-test("the invites page: none made, one refused, one made, its delete dialog, and the guest list's Invited section", async ({ browser, request }) => {
+// Personal invite links (ticket 08): Invite people with none made, an invite refused and one made;
+// and the panel of the person invited, with their link to copy, its invitation sent, and its delete
+// dialog.
+test("inviting people: none made, one refused, one made, then the panel of the person invited and its delete dialog", async ({ browser, request }) => {
   test.slow();
   const host = await createPublished(browser, request, "a11y-invites", { ...SIMPLE, askEmail: true });
   const page = host.page;
   const manage = page.url();
-  await page.goto(`${manage}/invites`);
-  await expect(page.getByRole("heading", { level: 1, name: "Invites" })).toBeVisible();
-  await expect(page.getByText("No invites yet.")).toBeVisible();
+  await page.goto(`${home(manage)}/invite`);
+  await expect(page.getByRole("heading", { level: 1, name: "Invite people" })).toBeVisible();
   await expectNoSeriousViolations(page, "the invites page, none made");
 
   await page.getByLabel("Name", { exact: true }).fill("Mei Lin");
@@ -1152,8 +1172,13 @@ test("the invites page: none made, one refused, one made, its delete dialog, and
   await page.getByLabel("Email", { exact: true }).fill(newHost("a11y-invitee").email);
   await page.getByRole("button", { name: "Make link" }).click();
   await expect(page.getByRole("status")).toHaveText("Made a link for Mei Lin.", { timeout: 15_000 });
-  await expectNoSeriousViolations(page, "the invites page, one made, with its link to copy");
-  // Its invitation emailed (M6 ticket 06): Sent, Send again, and what happened said on its row.
+  await expectNoSeriousViolations(page, "the invites page, one made");
+  await page.goto(`${home(manage)}/people?show=noReply`);
+  await expect(page.getByRole("button", { name: "Send to everyone not yet sent (1)" })).toBeVisible();
+  await expectNoSeriousViolations(page, "the people who have not replied");
+  await openPerson(page, "Mei Lin");
+  await expectNoSeriousViolations(page, "someone invited, with their link to copy");
+  // Its invitation emailed (M6 ticket 06): Sent, Send again, and what happened said in their panel.
   await page.getByRole("button", { name: "Send the invitation to Mei Lin", exact: true }).click();
   await expect(page.getByText("Invitation sent to Mei Lin.")).toBeVisible({ timeout: 15_000 });
   await expect(page.getByRole("button", { name: "Send the invitation to Mei Lin again" })).toBeVisible();
@@ -1163,10 +1188,6 @@ test("the invites page: none made, one refused, one made, its delete dialog, and
   await expect(page.getByRole("alertdialog")).toBeVisible();
   await expectNoSeriousViolations(page, "the invites page, the delete dialog");
   await page.getByRole("alertdialog").getByRole("button", { name: "Never mind" }).click();
-
-  await page.goto(`${manage}/guests`);
-  await expect(page.getByRole("heading", { name: "Invited (1)" })).toBeVisible();
-  await expectNoSeriousViolations(page, "the guest list, with the Invited section");
   await host.context.close();
 });
 

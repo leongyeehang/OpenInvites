@@ -1,6 +1,6 @@
 import sharp from "sharp";
 import { expectNoSeriousViolations } from "./axe";
-import { createPublished, editSettings } from "./events";
+import { editAlbum, createPublished } from "./events";
 import { closeReply } from "./reply";
 import { clientAddress, expect, test, type Browser, type Locator, type Page } from "./test";
 
@@ -51,7 +51,7 @@ async function guestGoing(browser: Browser, link: string, name: string): Promise
 }
 
 const album = (page: Page) => page.locator('[data-slot="album"]');
-const albumGroup = (sheet: Locator) => sheet.getByRole("group", { name: "Album", exact: true });
+const albumGroup = (sheet: Locator) => sheet;
 const details = (viewer: Locator) => viewer.locator('[data-slot="item-details"]');
 // What the host keeps, told where items are added (media part review).
 const keeps = (page: Page) => album(page).locator('[data-slot="album-keeps"]');
@@ -135,7 +135,7 @@ test("with the switches off, nothing of when, with what or where is shown", asyn
 test("the host keeps both, guests see them, and turning one off hides it without erasing it", async ({ browser, request }) => {
   test.setTimeout(2 * VIDEO_MS + 60_000);
   const host = await createPublished(browser, request, "details-kept", PAST);
-  await editSettings(host.page, async (sheet) => {
+  await editAlbum(host.page, async (sheet) => {
     await albumGroup(sheet).getByLabel(KEEP_TAKEN).check();
     await albumGroup(sheet).getByLabel(KEEP_CAMERA).check();
   });
@@ -158,7 +158,7 @@ test("the host keeps both, guests see them, and turning one off hides it without
   expect(await html(priya, host.link)).not.toContain(LOCATION);
 
   // The camera switched off: its line goes, and no page carries it.
-  await editSettings(host.page, async (sheet) => {
+  await editAlbum(host.page, async (sheet) => {
     await albumGroup(sheet).getByLabel(KEEP_CAMERA).uncheck();
   });
   await priya.reload();
@@ -170,7 +170,7 @@ test("the host keeps both, guests see them, and turning one off hides it without
   expect(await html(priya, host.link)).not.toContain("iPhone 15 Pro");
 
   // On again: it was never erased. The capture time off, only the camera is said to be kept.
-  await editSettings(host.page, async (sheet) => {
+  await editAlbum(host.page, async (sheet) => {
     await albumGroup(sheet).getByLabel(KEEP_CAMERA).check();
     await albumGroup(sheet).getByLabel(KEEP_TAKEN).uncheck();
   });
@@ -184,7 +184,7 @@ test("the host keeps both, guests see them, and turning one off hides it without
 test("ordered by when taken", async ({ browser, request }) => {
   test.slow();
   const host = await createPublished(browser, request, "details-order", PAST);
-  await editSettings(host.page, async (sheet) => {
+  await editAlbum(host.page, async (sheet) => {
     await albumGroup(sheet).getByLabel(KEEP_TAKEN).check();
   });
   const priya = await guestGoing(browser, host.link, "Priya Nair");
@@ -197,7 +197,7 @@ test("ordered by when taken", async ({ browser, request }) => {
   await expect(details(viewer)).not.toContainText("Taken");
   await close(priya, viewer);
 
-  await editSettings(host.page, async (sheet) => {
+  await editAlbum(host.page, async (sheet) => {
     await albumGroup(sheet).getByLabel(ORDER).selectOption({ label: "When taken" });
   });
   await priya.reload();
@@ -205,7 +205,7 @@ test("ordered by when taken", async ({ browser, request }) => {
   await expectTaken(viewer, PHOTO_TAKEN);
   await close(priya, viewer);
 
-  await editSettings(host.page, async (sheet) => {
+  await editAlbum(host.page, async (sheet) => {
     await albumGroup(sheet).getByLabel(ORDER).selectOption({ label: "When added" });
   });
   await priya.reload();
@@ -232,7 +232,7 @@ test("capture time switched on after items were added", async ({ browser, reques
   const EARLY_TAKEN = "2026-01-09T03:11:11.000Z";
   await add(priya, [early], 1);
 
-  await editSettings(host.page, async (sheet) => {
+  await editAlbum(host.page, async (sheet) => {
     await albumGroup(sheet).getByLabel(KEEP_TAKEN).check();
     await albumGroup(sheet).getByLabel(ORDER).selectOption({ label: "When taken" });
   });

@@ -477,6 +477,17 @@ export async function approvePending(locked: LockedEvent, tx: Db, now: Date): Pr
   return mailed;
 }
 
+// "Approve all" on the People page: every reply waiting, as turning approval off approves them, with
+// approval left on for the next. How many there were, and whether any email was queued.
+export async function approveAll(eventId: string): Promise<{ approved: number; mailed: boolean }> {
+  return getDb().transaction(async (tx) => {
+    const locked = await lockEvent(tx, eventId);
+    if (!locked) return { approved: 0, mailed: false };
+    const [{ waiting }] = await tx.select({ waiting: sql<number>`count(*)::int` }).from(rsvp).where(and(eq(rsvp.eventId, eventId), eq(rsvp.approval, "pending")));
+    return { approved: waiting, mailed: await approvePending(locked, tx, new Date()) };
+  });
+}
+
 // Approving one reply, under the caller's locks on the event and on the reply: it is admitted as a
 // new reply to an event without approval would be (a pending or declined reply holds no place), so
 // a Going reply is Going when its party fits and waits on the waitlist otherwise; then whoever the

@@ -1,5 +1,5 @@
 import sharp from "sharp";
-import { createPublished, openDesign, openSettings, savedAfter } from "./events";
+import { openAlbum, createPublished, openDesign, savedAfter } from "./events";
 import { mailCountTo, newHost, signUp } from "./hosts";
 import { closeReply } from "./reply";
 import { clientAddress, expect, test, type Locator, type Page } from "./test";
@@ -202,7 +202,7 @@ test("a guest pressing star after star is told to slow down", async ({ browser, 
   await album(host.page).getByLabel(/^Add photos/).setInputFiles([await photo("toast.jpg", "#e0b040"), await photo("cake.jpg", "#c0506a"), await photo("lake.jpg", "#3a6bd0")]);
   await expect(album(host.page).locator("li[data-item]")).toHaveCount(3, { timeout: 20_000 });
   await host.page.goto(editor);
-  const block = (await openSettings(host.page)).locator('[data-slot="voting-block"]');
+  const block = (await openAlbum(host.page)).locator('[data-slot="voting-block"]');
   await savedAfter(host.page, () => block.getByRole("button", { name: "Start voting" }).click());
   await expect(block).toHaveAttribute("data-state", "open");
 

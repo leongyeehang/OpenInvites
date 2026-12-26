@@ -20,6 +20,18 @@ export type QuestionDraft = {
   required: boolean;
 };
 
+// The questions in an open editor once the event has saved them: one that was new takes the id it was
+// given, found by what it asks and how. One the host has changed since stays new until the next save
+// brings back what it now asks.
+export function withSavedIds(drafts: QuestionDraft[], saved: QuestionDraft[]): QuestionDraft[] {
+  const free = saved.filter(({ id }) => !drafts.some((draft) => draft.id === id));
+  return drafts.map((draft) => {
+    if (draft.id) return draft;
+    const at = free.findIndex(({ type, prompt }) => type === draft.type && prompt === draft.prompt.trim());
+    return at < 0 ? draft : { ...draft, id: free.splice(at, 1)[0].id };
+  });
+}
+
 // One question, once trusted. Its position is where it sits in the list the host arranged.
 export type QuestionInput = {
   id?: string;

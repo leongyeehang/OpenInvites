@@ -3,7 +3,7 @@ import sharp from "sharp";
 import { expectNoSeriousViolations } from "./axe";
 import { tabUntil } from "./keys";
 import { expect, test, type Browser, type Page } from "./test";
-import { APPROVAL, createDraft, editSettings, eventLinkIn, openDesign, openMore, publishInEditor, setWhen, typeTitle } from "./events";
+import { home, editAlbum, APPROVAL, createDraft, editSettings, eventLinkIn, openDesign, openMore, publishInEditor, setWhen, typeTitle } from "./events";
 import { dismissOperatorWelcome, latestMailTo, mailCountTo, newHost, signUp, toSiteSettings, verifyEmail } from "./hosts";
 import { exec, recreate, setupLink } from "./instances";
 import { closeReply } from "./reply";
@@ -40,6 +40,14 @@ async function fillDraft(page: Page, title: string) {
   await editSettings(page, async (sheet) => {
     await sheet.getByLabel("Plus-ones per guest").selectOption("0");
   });
+}
+
+// The operator's editor on one of their two events, from its tile on the dashboard, which leads to the
+// event's Overview, or for a draft straight to the editor.
+async function openParty(title: string) {
+  await operator.getByRole("link", { name: new RegExp(title) }).first().click();
+  await expect(operator).toHaveURL(/\/events\/[0-9a-f-]{36}/, { timeout: 15_000 });
+  await operator.goto(`${home(operator)}/edit`);
 }
 
 async function reply(browser: Browser, link: string, name: string) {
@@ -146,9 +154,9 @@ test("a host at the events limit cannot create or duplicate an event", async () 
   await operator.goto("/account");
   await expect(operator.getByRole("banner").getByRole("link", { name: "New event" })).toBeVisible();
   await fillDraft(operator, "First party");
-  await expect(operator).toHaveURL(/\/events\/[0-9a-f-]{36}$/, { timeout: 15_000 });
+  await expect(operator).toHaveURL(/\/events\/[0-9a-f-]{36}\/edit$/, { timeout: 15_000 });
   await fillDraft(operator, "Second party");
-  await expect(operator).toHaveURL(/\/events\/[0-9a-f-]{36}$/, { timeout: 15_000 });
+  await expect(operator).toHaveURL(/\/events\/[0-9a-f-]{36}\/edit$/, { timeout: 15_000 });
   const second = operator.url();
 
   await fillDraft(operator, "Third party");
@@ -165,7 +173,7 @@ test("a host at the events limit cannot create or duplicate an event", async () 
 
   await operator.goto(second);
   await openMore(operator);
-  await operator.getByRole("button", { name: "Duplicate" }).click();
+  await operator.getByRole("button", { name: "Make a copy" }).click();
   await expect(operator.getByText(EVENTS_REFUSAL)).toBeVisible();
   await expect(operator).toHaveURL(second);
 });
@@ -175,14 +183,14 @@ test("a third guest is refused at the replies limit, a reply waiting for approva
 }) => {
   test.slow();
   await operator.goto("/dashboard");
-  await operator.getByRole("link", { name: /First party/ }).click();
+  await openParty("First party");
   await publishInEditor(operator);
   eventLink = await eventLinkIn(operator);
 
   const first = await reply(browser, eventLink, "Priya Nair");
   await expect(first.getByText("You’re going!")).toBeVisible();
   // The host now approves each reply, so the second waits; it counts against the limit all the same.
-  await editSettings(operator, (sheet) => sheet.getByRole("group", { name: "Guests", exact: true }).getByLabel(APPROVAL).check());
+  await editSettings(operator, (sheet) => sheet.getByLabel(APPROVAL).check());
   const second = await reply(browser, eventLink, "Arjun Rao");
   await expect(second.getByText("Your reply is waiting for the host’s approval.")).toBeVisible();
 
@@ -211,7 +219,7 @@ test("an album at the operator's photos limit refuses more, saying how many it h
 
   // The second party, dated in the past and published, so its album is open to its host.
   await operator.goto("/dashboard");
-  await operator.getByRole("link", { name: /Second party/ }).click();
+  await openParty("Second party");
   await setWhen(operator, { start: "2026-01-10T19:00" });
   await publishInEditor(operator);
   await operator.goto(await eventLinkIn(operator));
@@ -232,8 +240,8 @@ test("an album at the operator's photos limit refuses more, saying how many it h
 test("with approval on, a guest's photo waiting for it takes the album's last place", async ({ browser }) => {
   test.slow();
   await operator.goto("/dashboard");
-  await operator.getByRole("link", { name: /Second party/ }).click();
-  await editSettings(operator, (sheet) => sheet.getByRole("group", { name: "Album", exact: true }).getByLabel("Approve photos before they’re shown").check());
+  await openParty("Second party");
+  await editAlbum(operator, (sheet) => sheet.getByLabel("Approve photos before they’re shown").check());
   const link = await eventLinkIn(operator);
 
   // The host's own photo goes, so the album has its one place again.
@@ -284,7 +292,7 @@ test("an album and the site are bounded in bytes, and a host's picture counts to
 
   // The second party's album: one 9 MB photo fits in 10 MB, a second does not.
   await operator.goto("/dashboard");
-  await operator.getByRole("link", { name: /Second party/ }).click();
+  await openParty("Second party");
   const secondLink = await eventLinkIn(operator);
   await operator.goto(secondLink);
   await album.getByLabel(/^Add photos/).setInputFiles([await big("big-one.png")]);
@@ -300,7 +308,7 @@ test("an album and the site are bounded in bytes, and a host's picture counts to
   await limits.getByRole("button", { name: "Save" }).click();
   await expect(limits.getByText("Saved.")).toBeVisible();
   await operator.goto("/dashboard");
-  await operator.getByRole("link", { name: /First party/ }).click();
+  await openParty("First party");
   await setWhen(operator, { start: "2026-01-10T19:00" });
   // Published already by the events-limit row above, unless that row changes.
   if ((await operator.getByRole("button", { name: "Publish" }).count()) > 0) await publishInEditor(operator);
@@ -311,7 +319,7 @@ test("an album and the site are bounded in bytes, and a host's picture counts to
   await album.getByLabel(/^Add photos/).setInputFiles([await big("big-four.png")]);
   await expect(album.getByRole("alert")).toHaveText("The site is full: ask the hosts to clear an album.", { timeout: 30_000 });
   await operator.goto("/dashboard");
-  await operator.getByRole("link", { name: /First party/ }).click();
+  await openParty("First party");
   const drawer = await openDesign(operator, "Poster", "Upload");
   await drawer.getByLabel("Upload your photo or poster").setInputFiles(await big("big-poster.png"));
   await expect(drawer.getByRole("alert")).toHaveText("The site is full: clear an album, or ask the site’s operator for more room.", { timeout: 30_000 });

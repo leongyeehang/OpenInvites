@@ -1,6 +1,6 @@
 import sharp from "sharp";
 import { expectNoSeriousViolations } from "./axe";
-import { chooseLayout, createPublished, editSettings, openSettings } from "./events";
+import { editAlbum, chooseLayout, createPublished, editSettings, openAlbum } from "./events";
 import { latestMailTo, mailCountTo, mailTo } from "./hosts";
 import { closeReply } from "./reply";
 import { expect, test, type APIRequestContext, type Browser, type Locator, type Page } from "./test";
@@ -37,7 +37,7 @@ async function subjectOfLatestMailTo(request: APIRequestContext, email: string):
 }
 
 const album = (page: Page) => page.locator('[data-slot="album"]');
-const albumGroup = (sheet: Locator) => sheet.getByRole("group", { name: "Album", exact: true });
+const albumGroup = (sheet: Locator) => sheet;
 
 // At a phone's width, the host's Approve and Delete under each waiting thumbnail lie inside the
 // thumbnail's column, side by side, not over each other.
@@ -61,7 +61,7 @@ async function expectControlsInTheirCells(page: Page) {
 test("only guests who are going: a Going guest's photo is hidden from a Maybe guest until the host opens the album to everyone who replied", async ({ browser, request }) => {
   test.slow();
   const host = await createPublished(browser, request, "album-going", PAST);
-  await editSettings(host.page, async (sheet) => {
+  await editAlbum(host.page, async (sheet) => {
     await albumGroup(sheet).getByLabel(VISIBILITY).selectOption({ label: "Guests who are going" });
   });
 
@@ -78,7 +78,7 @@ test("only guests who are going: a Going guest's photo is hidden from a Maybe gu
   await expect(album(mei).getByRole("button", { name: /^Photo \d by Priya Nair/ })).toHaveCount(0);
   await expect(album(mei).getByLabel(/^Add photos/)).toBeAttached();
 
-  await editSettings(host.page, async (sheet) => {
+  await editAlbum(host.page, async (sheet) => {
     await albumGroup(sheet).getByLabel(VISIBILITY).selectOption({ label: "Guests who have replied" });
   });
   await mei.reload();
@@ -91,7 +91,7 @@ test("only guests who are going: a Going guest's photo is hidden from a Maybe gu
 test("only the hosts: a guest sees only their own, a visitor how many and why, and the host every photo", async ({ browser, request }) => {
   test.slow();
   const host = await createPublished(browser, request, "album-hosts", PAST);
-  await editSettings(host.page, async (sheet) => {
+  await editAlbum(host.page, async (sheet) => {
     await albumGroup(sheet).getByLabel(VISIBILITY).selectOption({ label: "Only the hosts" });
   });
 
@@ -136,7 +136,7 @@ test("a guest whose reply awaits the host's approval is told the album opens onc
   await expect(album(priya)).toContainText("Once the host approves your reply you’ll see the album and can add your photos.");
   await expect(album(priya).getByLabel(/^Add photos/)).toHaveCount(0);
 
-  await editSettings(host.page, async (sheet) => {
+  await editAlbum(host.page, async (sheet) => {
     await albumGroup(sheet).getByLabel(VISIBILITY).selectOption({ label: "Only the hosts" });
   });
   await priya.reload();
@@ -148,7 +148,7 @@ test("a guest whose reply awaits the host's approval is told the album opens onc
   await expect(album(visitor)).toContainText("The hosts keep this album. Reply to add your photos.");
 
   // Only for guests who are going: the album says so.
-  await editSettings(host.page, async (sheet) => {
+  await editAlbum(host.page, async (sheet) => {
     await albumGroup(sheet).getByLabel(VISIBILITY).selectOption({ label: "Guests who are going" });
   });
   await priya.reload();
@@ -163,7 +163,7 @@ test("with approval on, a guest's photos wait for the host, who approves one in 
   test.slow();
   const host = await createPublished(browser, request, "album-approval", PAST);
   const editor = host.page.url();
-  await editSettings(host.page, (sheet) => albumGroup(sheet).getByLabel(APPROVE_PHOTOS).check());
+  await editAlbum(host.page, (sheet) => albumGroup(sheet).getByLabel(APPROVE_PHOTOS).check());
 
   // Priya's two photos wait, and she sees them marked.
   const priya = await guest(browser, host.link, "Priya Nair");
@@ -222,7 +222,7 @@ test("with approval on, a guest's photos wait for the host, who approves one in 
   await mei.reload();
   await expect(album(mei).getByRole("img")).toHaveCount(1);
   await host.page.goto(editor);
-  await editSettings(host.page, (sheet) => albumGroup(sheet).getByLabel(APPROVE_PHOTOS).uncheck());
+  await editAlbum(host.page, (sheet) => albumGroup(sheet).getByLabel(APPROVE_PHOTOS).uncheck());
   await mei.reload();
   await expect(album(mei).getByRole("button", { name: /^Photo \d by Priya Nair$/ })).toHaveCount(3);
   await priya.reload();
@@ -238,7 +238,7 @@ test("with approval on, the hosts are emailed once about a guest's photos waitin
   test.slow();
   const host = await createPublished(browser, request, "album-notify", PAST);
   const editor = host.page.url();
-  await editSettings(host.page, (sheet) => albumGroup(sheet).getByLabel(APPROVE_PHOTOS).check());
+  await editAlbum(host.page, (sheet) => albumGroup(sheet).getByLabel(APPROVE_PHOTOS).check());
 
   // Priya's two photos wait, and the host is told of them in one email: who, how many, and the
   // event link, after the verification from signing up and the email about Priya's reply.
@@ -284,7 +284,7 @@ test("with approval on, the hosts are emailed once about a guest's photos waitin
 test("with approval on, a photo whose batch ends with a refused file is still announced to the hosts", async ({ browser, request }) => {
   test.slow();
   const host = await createPublished(browser, request, "album-notify-refused", PAST);
-  await editSettings(host.page, (sheet) => albumGroup(sheet).getByLabel(APPROVE_PHOTOS).check());
+  await editAlbum(host.page, (sheet) => albumGroup(sheet).getByLabel(APPROVE_PHOTOS).check());
   const priya = await guest(browser, host.link, "Priya Nair");
   const junk = { name: "notes.jpg", mimeType: "image/jpeg", buffer: Buffer.alloc(6 * 1024 * 1024, 7) };
   await album(priya).getByLabel(/^Add photos/).setInputFiles([await photo("garden.jpg", "#2f6b3a"), junk]);
@@ -307,7 +307,7 @@ for (const layout of ["Thread", "Broadsheet"] as const) {
     test.slow();
     const host = await createPublished(browser, request, `album-approval-${layout.toLowerCase()}`, PAST);
     const editor = host.page.url();
-    await editSettings(host.page, (sheet) => albumGroup(sheet).getByLabel(APPROVE_PHOTOS).check());
+    await editAlbum(host.page, (sheet) => albumGroup(sheet).getByLabel(APPROVE_PHOTOS).check());
 
     const priya = await guest(browser, host.link, "Priya Nair");
     await album(priya).getByLabel(/^Add photos/).setInputFiles([await photo("garden.jpg", "#2f6b3a")]);
@@ -338,7 +338,7 @@ for (const layout of ["Thread", "Broadsheet"] as const) {
 test("the album's own view in Traditional Chinese", async ({ browser, request }) => {
   test.slow();
   const host = await createPublished(browser, request, "album-hosts-zh", PAST);
-  await editSettings(host.page, async (sheet) => {
+  await editAlbum(host.page, async (sheet) => {
     await albumGroup(sheet).getByLabel(VISIBILITY).selectOption({ label: "Only the hosts" });
   });
   const priya = await guest(browser, host.link, "Priya Nair");
@@ -349,13 +349,13 @@ test("the album's own view in Traditional Chinese", async ({ browser, request })
   await Promise.all([host.context.close(), priya.context().close()]);
 });
 
-// M7 ticket 05: the event's video settings, in the Album group of the Settings sheet. Blank caps
+// M7 ticket 05: the event's video settings, on the Album tab. Blank caps
 // mean the site's; a cap typed above the site's is kept as typed, since the effective cap is
 // decided when a clip is checked. M8 ticket 02: the video sizes, both ticked by default.
 test("the host allows videos, caps them under the site's, and ticks the video sizes", async ({ browser, request }) => {
   const host = await createPublished(browser, request, "video-settings", PAST);
   const sizes = (sheet: Locator) => albumGroup(sheet).getByRole("group", { name: "Video sizes" });
-  await editSettings(host.page, async (sheet) => {
+  await editAlbum(host.page, async (sheet) => {
     const group = albumGroup(sheet);
     await expect(group.getByLabel("Allow videos")).toBeChecked();
     await expect(group.getByLabel("Longest video (min)")).toHaveValue("");
@@ -369,7 +369,7 @@ test("the host allows videos, caps them under the site's, and ticks the video si
     await group.getByLabel("Allow videos").uncheck();
   });
   await host.page.reload();
-  await editSettings(host.page, async (sheet) => {
+  await editAlbum(host.page, async (sheet) => {
     const group = albumGroup(sheet);
     await expect(group.getByLabel("Allow videos")).not.toBeChecked();
     await expect(group.getByLabel("Longest video (min)")).toHaveValue("2");
@@ -381,8 +381,8 @@ test("the host allows videos, caps them under the site's, and ticks the video si
     await group.getByLabel("Allow videos").check();
   });
   await host.page.reload();
-  // editSettings waits for a save, so this last look changes the length back to the site's too.
-  await editSettings(host.page, async (sheet) => {
+  // editAlbum waits for a save, so this last look changes the length back to the site's too.
+  await editAlbum(host.page, async (sheet) => {
     await expect(albumGroup(sheet).getByLabel("Largest video (MB)")).toHaveValue("");
     await expect(albumGroup(sheet).getByLabel("Allow videos")).toBeChecked();
     await expect(sizes(sheet).getByLabel("1080p", { exact: true })).toBeChecked();
@@ -399,7 +399,7 @@ test("the host keeps capture times and cameras, and orders the album by when tak
   const keepTaken = (sheet: Locator) => albumGroup(sheet).getByLabel("Keep when each photo and video was taken");
   const keepCamera = (sheet: Locator) => albumGroup(sheet).getByLabel("Keep the camera and its settings");
   const order = (sheet: Locator) => albumGroup(sheet).getByLabel("Order of the album");
-  await editSettings(host.page, async (sheet) => {
+  await editAlbum(host.page, async (sheet) => {
     await expect(keepTaken(sheet)).not.toBeChecked();
     await expect(keepCamera(sheet)).not.toBeChecked();
     await expect(order(sheet)).toHaveValue("added");
@@ -409,14 +409,14 @@ test("the host keeps capture times and cameras, and orders the album by when tak
     await order(sheet).selectOption({ label: "When taken" });
   });
   await host.page.reload();
-  await editSettings(host.page, async (sheet) => {
+  await editAlbum(host.page, async (sheet) => {
     await expect(keepTaken(sheet)).toBeChecked();
     await expect(keepCamera(sheet)).toBeChecked();
     await expect(order(sheet)).toHaveValue("taken");
     await keepCamera(sheet).uncheck();
   });
   await host.page.reload();
-  const sheet = await openSettings(host.page);
+  const sheet = await openAlbum(host.page);
   await expect(keepTaken(sheet)).toBeChecked();
   await expect(keepCamera(sheet)).not.toBeChecked();
   await expect(order(sheet)).toHaveValue("taken");

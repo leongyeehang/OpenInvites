@@ -1,5 +1,5 @@
 import { expect, test, type APIRequestContext, type Page } from "./test";
-import { createPublished, editSettings } from "./events";
+import { home, createPublished, editSettings } from "./events";
 import { latestMailTo, mailCountTo } from "./hosts";
 
 // The host is emailed when a guest replies (story 105), and can turn it off (story 106). Mail is
@@ -30,7 +30,7 @@ test("the host is emailed when a guest replies and changes their status, and not
     start: "2027-03-06T19:00",
     plusOnes: "1",
   });
-  const guestList = `${host.page.url()}/guests`;
+  const guestList = `${home(host.page.url())}/people`;
 
   await page.goto(host.link);
   await page.getByRole("button", { name: "Going" }).click();

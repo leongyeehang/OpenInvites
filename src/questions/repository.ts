@@ -5,8 +5,8 @@ import type { Answer, AnswerFields } from "./answers";
 import type { Question, QuestionInput } from "./question";
 
 // An event's questions, in the order the host arranged them.
-export async function listQuestions(eventId: string): Promise<Question[]> {
-  return getDb()
+export async function listQuestions(eventId: string, db: Db = getDb()): Promise<Question[]> {
+  return db
     .select({
       id: question.id,
       type: question.type,

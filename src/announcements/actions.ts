@@ -1,7 +1,6 @@
 "use server";
 
 import { getTranslations } from "next-intl/server";
-import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 import { after } from "next/server";
 import { requireHost } from "@/auth/session";
@@ -18,6 +17,7 @@ import { recipients } from "@/rsvps/audience";
 import { listMailableRsvps } from "@/rsvps/repository";
 import { DEFAULT_AUDIENCE, parseAnnouncement } from "./announcement";
 import { createAnnouncement, deleteAnnouncement } from "./repository";
+import { redrawEvent } from "@/workspace/redraw";
 
 // The host posts an announcement to the event page and emails it to the guests they picked by
 // status (spec, "Announcements").
@@ -50,7 +50,7 @@ export async function postAnnouncementAction(eventId: string, _: FormState, form
   });
   if (!posted) return { error: t("errors.tooMany") };
   if (guests.length > 0) after(kickMailWorker);
-  revalidatePath(`/events/${event.id}/announcements`);
+  redrawEvent(event.id);
   return { success: mail ? t("sent", { count: guests.length }) : t("postedNoMail") };
 }
 
@@ -60,5 +60,5 @@ export async function deleteAnnouncementAction(eventId: string, id: string): Pro
   const event = await findHostEvent(host.id, eventId);
   if (!event || !can(event.role, "announcements") || !isUuid(id)) return;
   await deleteAnnouncement(event.id, id);
-  revalidatePath(`/events/${event.id}/announcements`);
+  redrawEvent(event.id);
 }

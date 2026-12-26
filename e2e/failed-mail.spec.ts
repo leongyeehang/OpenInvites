@@ -1,5 +1,5 @@
 import { expectNoSeriousViolations } from "./axe";
-import { createPublished, openMore } from "./events";
+import { home, createPublished, openMore } from "./events";
 import { mailCountTo, newHost } from "./hosts";
 import { sql } from "./instances";
 import { clientAddress, expect, test, type Browser, type Page } from "./test";
@@ -25,7 +25,7 @@ test("a host is told of email to guests that could not be sent, and tries it aga
   test.slow();
   const host = await createPublished(browser, request, "failed-mail", { title: "Ada’s birthday", start: "2027-03-06T19:00", plusOnes: "0", askEmail: true });
   const editor = host.page.url();
-  const id = editor.split("/").pop()!;
+  const id = home(editor).split("/").pop()!;
   const [guest, gone] = [newHost("lost").email, newHost("gone").email];
   const notice = host.page.getByRole("note").filter({ hasText: "could not be sent" });
 
@@ -33,13 +33,13 @@ test("a host is told of email to guests that could not be sent, and tries it aga
   // Mail to a host, or a report about the event to the operator, is not theirs to see.
   giveUpOn(id, host.email);
   giveUpOn(id, "operator@example.test");
-  await host.page.goto(`${editor}/guests`);
-  await expect(host.page.getByRole("heading", { name: "Guest list" })).toBeVisible();
+  await host.page.goto(`${home(editor)}/people`);
+  await expect(host.page.getByRole("heading", { name: "People" })).toBeVisible();
   await expect(notice).toHaveCount(0);
 
   giveUpOn(id, guest, "announcement");
-  for (const page of ["announcements", "invites", "guests"]) {
-    await host.page.goto(`${editor}/${page}`);
+  for (const page of ["/updates", "/invite", "/people"]) {
+    await host.page.goto(`${home(editor)}${page}`);
     await expect(notice).toContainText(`1 email could not be sent, after trying for most of a day.“Lost letter”, to ${guest}`);
   }
   await expectNoSeriousViolations(host.page, "the failed mail notice");
@@ -60,7 +60,7 @@ test("a host is told of email to guests that could not be sent, and tries it aga
   await mei.getByRole("button", { name: "Remove my RSVP" }).click();
   await expect(mei.getByRole("button", { name: "Going" }).first()).toBeVisible({ timeout: 15_000 });
   await host.page.reload();
-  await expect(host.page.getByRole("heading", { name: "Guest list" })).toBeVisible();
+  await expect(host.page.getByRole("heading", { name: "People" })).toBeVisible();
   await expect(notice).toHaveCount(0);
   await host.page.goto(editor);
   await openMore(host.page);

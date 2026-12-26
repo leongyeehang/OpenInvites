@@ -1,7 +1,6 @@
 "use server";
 
 import { getTranslations } from "next-intl/server";
-import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 import { after } from "next/server";
 import { requireHost, type Host } from "@/auth/session";
@@ -15,18 +14,14 @@ import { guestMails } from "@/mail/guest-mail";
 import { queueMail } from "@/mail/outbox";
 import { kickMailWorker } from "@/mail/worker";
 import { consume } from "@/rate-limit/rate-limit";
+import { redrawEvent } from "@/workspace/redraw";
 import { invitationMail } from "./invitation-mail";
 import { MAX_INVITES, parseInvite, parseInviteLines, parseLetter } from "./invite";
 import { listPastGuests } from "./past-guests";
 import { createInvite, createInvites, deleteInvite, findInviteById, listUnsentInvites, markInvitesSent, updateInviteLetter, type SentInvite } from "./repository";
 
 // A host's personal invites are part of who is coming, so whoever may manage the guest list may
-// make and delete them (hosts/role.ts). Both pages that show them are drawn again: the invites
-// page, and the guest list, whose Invited section lists those nobody has replied through.
-function revalidateInvites(eventId: string): void {
-  revalidatePath(`/events/${eventId}/invites`);
-  revalidatePath(`/events/${eventId}/guests`);
-}
+// make and delete them (hosts/role.ts).
 
 // What a form posted under a name, or nothing.
 function posted(formData: FormData, name: string): string {
@@ -36,7 +31,7 @@ function posted(formData: FormData, name: string): string {
 
 // Making one personal invite: a name and, if the host gives them, an email and a phone (spec,
 // "Personal invite links"; M6 spec, "The invite list"), and the host's letter when the event has
-// personal letters on, which is when the form offers one. The link is on the invites page from
+// personal letters on, which is when the form offers one. The link is in their panel on People from
 // then on, for the host to copy.
 export async function createInviteAction(eventId: string, _: FormState, formData: FormData): Promise<FormState> {
   const [host, t] = await Promise.all([requireHost(), getTranslations("Invites")]);
@@ -53,7 +48,7 @@ export async function createInviteAction(eventId: string, _: FormState, formData
 
   const made = await createInvite(event.id, parsed.invite);
   if (!made) return { error: t("full", { max: MAX_INVITES }) };
-  revalidateInvites(event.id);
+  redrawEvent(event.id);
   return { success: t("made", { name: made.name }) };
 }
 
@@ -69,7 +64,7 @@ export async function createInvitesAction(eventId: string, _: FormState, formDat
 
   const made = await createInvites(event.id, parsed.invites);
   if (!made) return { error: t("errors.tooManyAtOnce", { max: MAX_INVITES }) };
-  revalidateInvites(event.id);
+  redrawEvent(event.id);
   return { success: t("madeMany", { count: made.length }) };
 }
 
@@ -88,7 +83,7 @@ export async function inviteAgainAction(eventId: string, fromEventId: string, _:
   );
   if (!made) return { error: t("errors.tooManyAtOnce", { max: MAX_INVITES }) };
   if (made.length === 0) return { error: t("again.nobodyTicked") };
-  revalidateInvites(event.id);
+  redrawEvent(event.id);
   return { success: t("madeMany", { count: made.length }) };
 }
 
@@ -106,17 +101,17 @@ export async function saveLetterAction(eventId: string, id: string, _: LetterSta
   const parsed = parseLetter(posted(formData, "letter"));
   if (!parsed.ok) return { error: t(`errors.${parsed.error}`) };
   if (!(await updateInviteLetter(event.id, id, parsed.letter))) return { error: t("errors.inviteGone") };
-  revalidateInvites(event.id);
+  redrawEvent(event.id);
   return { success: t("letterSaved"), letter: parsed.letter };
 }
 
-// Personal letters on or off for the event, from the switch at the top of the invites page.
+// Personal letters on or off for the event, from the switch on Invite people.
 export async function setLettersEnabledAction(eventId: string, on: boolean): Promise<void> {
   const host = await requireHost();
   const event = await findHostEvent(host.id, eventId);
   if (!event || !can(event.role, "guests")) return;
   await setLettersEnabled(event.id, on === true);
-  revalidateInvites(event.id);
+  redrawEvent(event.id);
 }
 
 // Marks the invitations as sent and queues them, in one transaction, so none is ever marked that
@@ -151,7 +146,7 @@ export async function sendInviteAction(eventId: string, id: string): Promise<For
   if (!(await consume("mail", await headers())).allowed) return { error: t("errors.tooFast") };
   const [sent] = await sendInvitations(event, host, [id]);
   if (!sent) return { error: t("errors.noMail") };
-  revalidateInvites(event.id);
+  redrawEvent(event.id);
   return { success: t("sent", { name: sent.name }) };
 }
 
@@ -175,7 +170,7 @@ export async function sendUnsentInvitesAction(eventId: string): Promise<FormStat
     unsent.map((each) => each.id),
     { unsentOnly: true },
   );
-  revalidateInvites(event.id);
+  redrawEvent(event.id);
   return { success: t("sentCount", { count: sent.length }) };
 }
 
@@ -185,5 +180,5 @@ export async function deleteInviteAction(eventId: string, id: string): Promise<v
   const event = await findHostEvent(host.id, eventId);
   if (!event || !can(event.role, "guests") || !isUuid(id)) return;
   await deleteInvite(event.id, id);
-  revalidateInvites(event.id);
+  redrawEvent(event.id);
 }

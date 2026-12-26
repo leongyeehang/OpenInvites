@@ -22,10 +22,11 @@ export type DraftFields = {
   capacity?: string;
   // The Guests group's "Approve each guest before they’re on the list"; off when left out.
   approval?: boolean;
-  // Email "Optional", which is what asking for one meant before it could be required.
+  // Email "Optional", as a new event has it: said where a test turns on the guest giving one.
   askEmail?: boolean;
-  // The Contact details choices; Don't ask when left out.
-  email?: "optional" | "required";
+  // The Contact details choices. A new event asks for an email as optional, and for no phone number,
+  // when left out.
+  email?: "none" | "optional" | "required";
   phone?: "optional" | "required";
   // "Check the email with a code", which the form offers once it asks for an email.
   verifyEmail?: boolean;
@@ -39,7 +40,7 @@ export type DraftFields = {
 // The event form's approval setting, in its Guests group.
 export const APPROVAL = "Approve each guest before they’re on the list";
 
-// Fills the questions editor, in the Settings sheet, which saves the list as it changes.
+// Fills the questions editor, on the Settings page, which saves the list as it changes.
 export async function addQuestions(page: Page, questions: QuestionFields[]) {
   for (const [index, question] of questions.entries()) {
     await page.getByRole("button", { name: "Add a question" }).click();
@@ -51,18 +52,51 @@ export async function addQuestions(page: Page, questions: QuestionFields[]) {
   }
 }
 
-// The editor (M4 ticket 05): a new event opens as its invitation at /events/<id>, edited in place.
+// The editor (M4 ticket 05): a new event opens as its invitation at /events/<id>/edit, edited in place.
 // Each piece is saved as it is made; the top bar's status counts the saves that came back saved,
 // so a step waits for its own save rather than an earlier one's "Saved".
 export const saveStatus = (page: Page) => page.locator('[data-slot="save-status"]');
-const savesSoFar = async (page: Page) => Number((await saveStatus(page).getAttribute("data-saves")) ?? 0);
+const savesSoFar = (page: Page) => saveStatus(page).evaluateAll((all) => all.reduce((sum, each) => sum + Number(each.getAttribute("data-saves") ?? 0), 0));
 
-// Runs a change in the editor and waits until it is saved.
-export async function savedAfter(page: Page, change: () => Promise<void>) {
+// The event's own address, without the page of it: `${home(page)}/people` is the People page of the
+// event a page is on, or of the address given.
+export const home = (at: Page | string) => {
+  const url = typeof at === "string" ? at : at.url();
+  return /^.*?\/events\/[0-9a-f-]{36}/.exec(url)?.[0] ?? url;
+};
+
+// One person's panel on the People page, opened from their line in the list, or in the part of it
+// `show` names.
+export async function openPerson(page: Page, name: string, show?: string) {
+  await page.goto(`${home(page)}/people${show ? `?show=${show}` : ""}`);
+  await page.locator('[data-slot="people"]').getByRole("link").filter({ has: page.getByText(name, { exact: true }) }).first().click();
+  const panel = page.locator('[data-slot="person"]');
+  await expect(panel.getByRole("heading", { level: 2, name, exact: true })).toBeVisible();
+  return panel;
+}
+
+// How many people the People page counts under each of its filters, by the filter's name.
+export async function expectPeople(page: Page, counts: Record<string, number>) {
+  await page.goto(`${home(page)}/people`);
+  const filters = page.getByRole("navigation", { name: "Show" });
+  for (const [filter, count] of Object.entries(counts)) await expect(filters.getByRole("link", { name: `${filter} ${count}`, exact: true })).toBeVisible();
+}
+
+// What the Overview says of who is coming: the headcount, and the places left of the capacity.
+export async function expectHeadcount(page: Page, people: string, places?: string) {
+  await page.goto(home(page));
+  const coming = page.getByRole("region", { name: "Who is coming" });
+  await expect(coming).toContainText(people);
+  if (places) await expect(coming.getByText(places, { exact: true })).toBeVisible();
+}
+
+// Runs a change in the editor, or in Settings or the Album tab, where each part has a status of its
+// own, and waits until it is saved.
+export async function savedAfter(page: Page, change: () => Promise<unknown>) {
   const before = await savesSoFar(page);
   await change();
   await expect.poll(() => savesSoFar(page), { timeout: 15_000, message: "the editor's save" }).toBeGreaterThan(before);
-  await expect(saveStatus(page)).toHaveAttribute("data-status", "saved");
+  await expect(page.locator('[data-slot="save-status"]:is([data-status="saving"], [data-status="failed"])')).toHaveCount(0);
 }
 
 // Types the title on the invitation, and finishes it with Enter.
@@ -142,27 +176,37 @@ export function itemFromNow(title: string, start: number, end?: number): Schedul
   return { day, start: startTime, end: endDay === day ? endTime : undefined, title };
 }
 
-// The Settings sheet, changed and closed, which saves what was changed.
-export async function editSettings(page: Page, change: (sheet: Locator) => Promise<void>) {
-  await page.getByRole("navigation", { name: "Design the invitation" }).getByRole("button", { name: "Settings" }).click();
-  const sheet = page.getByRole("dialog", { name: "Settings" });
+// Settings and the Album tab, with every part opened, to read or change.
+async function openParts(page: Page, tab: "settings" | "album") {
+  await page.goto(`${home(page)}/${tab}`);
+  for (const part of await page.locator("details[data-part]").all()) {
+    if ((await part.getAttribute("open")) === null) await part.locator("summary").click();
+  }
+  return page.getByRole("main");
+}
+
+export const openSettings = (page: Page) => openParts(page, "settings");
+export const openAlbum = (page: Page) => openParts(page, "album");
+
+// The same, changed and saved, and the page the host was on opened again.
+async function editParts(page: Page, tab: "settings" | "album", change: (sheet: Locator) => Promise<void>) {
+  const before = page.url();
+  const parts = await openParts(page, tab);
   await savedAfter(page, async () => {
-    await change(sheet);
-    await sheet.getByRole("button", { name: "Close" }).click();
+    await change(parts);
+    // A field is sent a moment after the last change to it.
+    await page.waitForTimeout(700);
   });
-  await expect(sheet).toBeHidden();
+  await page.goto(before);
 }
 
-// The Settings sheet, opened to read or change, without waiting for a save.
-export async function openSettings(page: Page) {
-  await page.getByRole("navigation", { name: "Design the invitation" }).getByRole("button", { name: "Settings" }).click();
-  const sheet = page.getByRole("dialog", { name: "Settings" });
-  await expect(sheet).toBeVisible();
-  return sheet;
-}
+export const editSettings = (page: Page, change: (sheet: Locator) => Promise<void>) => editParts(page, "settings", change);
+export const editAlbum = (page: Page, change: (sheet: Locator) => Promise<void>) => editParts(page, "album", change);
 
-// More, with the 0.4 manage page's links and actions.
+// The editor's More, with the event's link, its other pages and what is done to it as a whole.
+// From the editor, which is opened first when the host is on another of the event's pages.
 export async function openMore(page: Page) {
+  if (/\/events\/[0-9a-f-]{36}(?!\/edit)/.test(new URL(page.url()).pathname)) await page.goto(`${home(page)}/edit`);
   await page.getByRole("button", { name: "More" }).click();
   const sheet = page.getByRole("dialog", { name: "More" });
   await expect(sheet).toBeVisible();
@@ -174,19 +218,22 @@ export async function eventLinkIn(page: Page) {
   return (await page.getByRole("link", { name: "Preview" }).getAttribute("href"))!;
 }
 
-// Publishes from the editor's top bar, which opens the share page, and goes back to the editor.
+// Publishes from the editor's top bar, through the page that sets the event up, which leads to Invite
+// people, and goes back to the editor.
 export async function publishInEditor(page: Page) {
-  await expect(page).toHaveURL(/\/events\/[0-9a-f-]{36}$/);
+  await expect(page).toHaveURL(/\/events\/[0-9a-f-]{36}\/edit$/);
   const editor = page.url();
   await page.getByRole("button", { name: "Publish" }).click();
-  await expect(page).toHaveURL(/\/events\/[0-9a-f-]{36}\/share$/, { timeout: 15_000 });
+  await expect(page).toHaveURL(/\/publish$/, { timeout: 15_000 });
+  await page.getByRole("button", { name: "Publish", exact: true }).click();
+  await expect(page).toHaveURL(/\/invite\?published$/, { timeout: 15_000 });
   await page.goto(editor);
 }
 
 // Shared steps for tests that need an event. The host must already be signed in and verified.
 // New event opens the editor, the event's details are filled in on the invitation and in its
-// sheets, and the settings in the Settings sheet, under the labels the 0.4 form gave them. The
-// page is left on the editor, whose address is the event's own host page.
+// sheets, and the settings on the Settings page, under the labels the 0.4 form gave them. The page is
+// left on the editor.
 // The editor each host's page made its event in, so a test can go back to it from anywhere.
 const editors = new WeakMap<Page, string>();
 
@@ -198,13 +245,13 @@ export async function toEditor(page: Page) {
 
 export async function createDraft(page: Page, fields: DraftFields) {
   await page.goto("/events/new");
-  await expect(page).toHaveURL(/\/events\/[0-9a-f-]{36}$/, { timeout: 20_000 });
+  await expect(page).toHaveURL(/\/events\/[0-9a-f-]{36}\/edit$/, { timeout: 20_000 });
   editors.set(page, page.url());
   await typeTitle(page, fields.title);
   await setWhen(page, { start: fields.start, end: fields.end, timeZone: fields.timeZone });
   if (fields.location) await setWhere(page, fields.location);
   if (fields.description) await setAbout(page, fields.description);
-  const email = fields.email ?? (fields.askEmail ? "optional" : undefined);
+  const email = fields.email === "optional" ? undefined : fields.email;
   const settings =
     fields.plusOnes ||
     fields.requirePlusOneNames ||
@@ -219,12 +266,11 @@ export async function createDraft(page: Page, fields: DraftFields) {
     await editSettings(page, async (sheet) => {
       if (fields.plusOnes) await sheet.getByLabel("Plus-ones per guest").selectOption(fields.plusOnes);
       if (fields.requirePlusOneNames) await sheet.getByLabel("Ask for each plus-one’s name").check();
-      if (fields.capacity) await sheet.getByRole("group", { name: "Guests", exact: true }).getByLabel("Capacity").fill(fields.capacity);
-      if (fields.approval) await sheet.getByRole("group", { name: "Guests", exact: true }).getByLabel(APPROVAL).check();
-      const contact = sheet.getByRole("group", { name: "Contact details" });
-      if (email) await contact.getByLabel("Email", { exact: true }).selectOption(email);
-      if (fields.phone) await contact.getByLabel("Phone number", { exact: true }).selectOption(fields.phone);
-      if (fields.verifyEmail) await contact.getByLabel("Check the email with a code").check();
+      if (fields.capacity) await sheet.getByLabel("Capacity").fill(fields.capacity);
+      if (fields.approval) await sheet.getByLabel(APPROVAL).check();
+      if (email) await sheet.getByLabel("Email", { exact: true }).selectOption(email);
+      if (fields.phone) await sheet.getByLabel("Phone number", { exact: true }).selectOption(fields.phone);
+      if (fields.verifyEmail) await sheet.getByLabel("Check the email with a code").check();
       if (fields.reminders === false) await sheet.getByLabel("Remind guests by email (a week before to Maybe, the day before to Going)").uncheck();
       if (fields.questions) await addQuestions(page, fields.questions);
     });
@@ -413,4 +459,12 @@ export async function arrangeWholePage(page: Page, collapse: "Comments" | "Album
   await writeLink(page, links, 1, "Our list", "https://www.example.com/registry");
   await writeLink(page, links, 2, "Songs", "https://example.org/songs");
   await closeSheets(page);
+}
+
+// The one calendar button in a part of the page, opened: its choices are links inside it.
+export async function openCalendar(scope: Page | Locator) {
+  const calendar = scope.locator('[data-slot="calendar"]').first();
+  if ((await calendar.getAttribute("open")) === null) await calendar.locator("summary").click();
+  await expect(calendar).toHaveAttribute("open");
+  return calendar;
 }

@@ -9,10 +9,11 @@ import { can } from "@/hosts/role";
 import { ALBUM_REMINDER_CHOICES } from "./album";
 import { setAlbumReminder } from "./reminders";
 import { emptyAlbum } from "./repository";
+import { redrawEvent } from "@/workspace/redraw";
 
 // The hosts' own album actions (M7 ticket 09): emptying it in one confirmed step, and when to be
 // reminded about it. Each is for the event's hosts, co-hosts included (hosts/role.ts), and each
-// refreshes the manage page, the event's pages and the dashboard, which show the album or the
+// refreshes the event's pages, the hosts' and the guests', and the dashboard, which show the album or the
 // reminder. None acts while the operator has the Album switched off (M8 ticket 01).
 
 async function hostAlbum(eventId: string): Promise<HostEvent | undefined> {
@@ -23,7 +24,8 @@ async function hostAlbum(eventId: string): Promise<HostEvent | undefined> {
 }
 
 function refresh(event: HostEvent): void {
-  for (const path of [`/events/${event.id}`, ...eventPaths(event), "/dashboard"]) revalidatePath(path);
+  redrawEvent(event.id);
+  for (const path of [...eventPaths(event), "/dashboard"]) revalidatePath(path);
 }
 
 export async function emptyAlbumAction(eventId: string): Promise<void> {

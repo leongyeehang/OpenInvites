@@ -8,6 +8,7 @@ import { parseWallTime } from "@/events/time";
 import { featureOn, siteFeatures } from "@/features";
 import { can } from "@/hosts/role";
 import { isUuid } from "@/lib/uuid";
+import { redrawEvent } from "@/workspace/redraw";
 import {
   addAward,
   closeTiebreak,
@@ -29,7 +30,7 @@ import {
 } from "./repository";
 import { AWARD_SCOPES, closingTimeProblem, parseAwardName, UPLOADER_NAMES, WHO_MAY_VOTE, type AwardScope, type UploaderNames, type WhoMayVote } from "./voting";
 
-// The hosts' album vote actions (M8 ticket 10), from the Voting block in the editor's Settings:
+// The hosts' album vote actions (M8 ticket 10), from the Voting block in the event's Album tab:
 // start, close, reopen and turn off; whether guests see who added each item (ticket 11); the
 // awards (ticket 13); who may vote and when voting closes by itself (ticket 14); and, from the
 // hosts' box above the album, an award's tie-break (ticket 15). Each is for the event's hosts,
@@ -49,7 +50,8 @@ async function hostVoting(eventId: string): Promise<HostEvent | undefined> {
 }
 
 function refresh(event: HostEvent): void {
-  for (const path of [`/events/${event.id}`, ...eventPaths(event)]) revalidatePath(path);
+  redrawEvent(event.id);
+  for (const path of [...eventPaths(event)]) revalidatePath(path);
 }
 
 const isScope = (scope: unknown): scope is AwardScope => AWARD_SCOPES.includes(scope as AwardScope);

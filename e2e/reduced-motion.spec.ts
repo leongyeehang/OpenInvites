@@ -1,5 +1,5 @@
 import sharp from "sharp";
-import { arrange, arrangeWholePage, chooseLayout, closeDesign, createDraft, createPublished, type DesignSheet, HOUR, itemFromNow, openDesign, openArrange, openMore, openSettings, publishInEditor, savedAfter, setSchedule, utcFromNow } from "./events";
+import { openPerson, home, openAlbum, arrange, arrangeWholePage, chooseLayout, closeDesign, createDraft, createPublished, type DesignSheet, HOUR, itemFromNow, openDesign, openArrange, openMore, openSettings, publishInEditor, savedAfter, setSchedule, utcFromNow } from "./events";
 import { openHome } from "./home";
 import { latestMailTo, newHost, OPERATOR, PASSWORD, signIn, signUpVerified } from "./hosts";
 import { expectStill } from "./still";
@@ -26,13 +26,13 @@ test("under reduced motion nothing moves, on any page, whatever a person does", 
   await expectStill(host, "the dashboard");
   await host.goto("/account");
   await expectStill(host, "the account page");
-  // The editor, and its Settings sheet opened with a question added.
+  // The editor, and the event's Settings with every part open and a question added.
   await host.goto("/events/new");
   await expect(host.getByRole("textbox", { name: "Event title" })).toBeVisible({ timeout: 20_000 });
   await expectStill(host, "the editor, a blank invitation");
   await (await openSettings(host)).getByRole("button", { name: "Add a question" }).click();
-  await expectStill(host, "the editor's Settings sheet, a question added");
-  const link = await createDraft(host, { title: "Ada’s birthday", start: "2027-03-06T19:00", plusOnes: "1", questions: [{ prompt: "Any allergies?" }] });
+  await expectStill(host, "a draft's Settings, a question added");
+  const link = await createDraft(host, { title: "Ada’s birthday", start: "2027-03-06T19:00", plusOnes: "1", email: "none", questions: [{ prompt: "Any allergies?" }] });
   const manage = host.url();
   await host.goto(link);
   await expectStill(host, "a draft, as its host sees it");
@@ -169,16 +169,16 @@ test("under reduced motion nothing moves, on any page, whatever a person does", 
   await expectStill(chat, "the Thread's done bubble");
   await fourth.close();
 
-  // The host's guest list, with the guest opened for editing, and the share screen.
-  await host.goto(`${manage}/guests`);
-  await host.getByRole("button", { name: "Edit" }).first().click();
-  await expectStill(host, "the guest list");
-  await host.goto(`${manage}/share`);
-  await expectStill(host, "the share screen");
-  // The event's other pages (M8 ticket 21), on its poster.
-  for (const path of ["invites", "hosts", "announcements"]) {
-    await host.goto(`${manage}/${path}`);
-    await expectStill(host, `the ${path} page`);
+  // The host's People, with a guest's panel open to edit their reply.
+  await host.goto(`${home(manage)}/people`);
+  await host.locator('[data-slot="people"]').getByRole("link").first().click();
+  await host.locator('[data-slot="person"]').getByRole("button", { name: "Edit" }).click();
+  await expectStill(host, "a guest's panel, their reply being edited");
+  // The event's other pages (M8 ticket 21), under its poster.
+  for (const path of ["", "/invite", "/updates", "/settings", "/hosts"]) {
+    await host.goto(`${home(manage)}${path}`);
+    await expect(host.getByRole("heading", { level: 1 })).toBeVisible();
+    await expectStill(host, `the event's page at “${path}”`);
   }
 
   // Called off: the page with its notice.
@@ -239,10 +239,10 @@ test("under reduced motion nothing M3 added moves: the code step, approval and t
   const link = await createDraft(host, { title: "Ada’s birthday", start: "2027-03-06T19:00", plusOnes: "0", capacity: "1", approval: true, email: "optional", verifyEmail: true });
   const manage = host.url();
   await publishInEditor(host);
-  const decide = async (name: string, button: "Approve" | "Decline", lands: RegExp) => {
-    await host.goto(`${manage}/guests`);
-    await host.getByRole("region", { name: /^Waiting for approval/ }).getByRole("listitem").filter({ hasText: name }).getByRole("button", { name: button }).click();
-    await expect(host.getByRole("region", { name: lands }).getByText(name)).toBeVisible({ timeout: 15_000 });
+  const decide = async (name: string, button: "Approve" | "Decline", lands: string) => {
+    const panel = await openPerson(host, name, "pending");
+    await panel.getByRole("button", { name: button }).click();
+    await expect(panel.locator("h2 + p")).toContainText(lands, { timeout: 15_000 });
   };
   // A Going reply in the sheet, with the email when one is given.
   const reply = async (guest: Page, name: string, email?: string) => {
@@ -265,7 +265,7 @@ test("under reduced motion nothing M3 added moves: the code step, approval and t
   await sheet.getByRole("button", { name: "Confirm" }).click();
   await expect(sheet.getByRole("heading", { name: "Your reply is waiting for the host’s approval." })).toBeVisible({ timeout: 15_000 });
   await expectStill(arjun, "a reply waiting for the host's approval, in the sheet");
-  await decide("Arjun Rao", "Approve", /^Going/);
+  await decide("Arjun Rao", "Approve", "Going");
 
   // Bea finds the event full; she and Chen wait for the host, who puts Bea on the waitlist and
   // declines Chen.
@@ -275,10 +275,10 @@ test("under reduced motion nothing M3 added moves: the code step, approval and t
   await expectStill(bea, "the event page, full");
   await expect((await reply(bea, "Bea Lim")).getByRole("heading", { name: "Your reply is waiting for the host’s approval." })).toBeVisible({ timeout: 15_000 });
   await expect((await reply(chen, "Chen Wei")).getByRole("heading", { name: "Your reply is waiting for the host’s approval." })).toBeVisible({ timeout: 15_000 });
-  await host.goto(`${manage}/guests`);
+  await host.goto(`${home(manage)}/people`);
   await expectStill(host, "the guest list, two replies waiting for approval");
-  await decide("Bea Lim", "Approve", /^Waitlist/);
-  await decide("Chen Wei", "Decline", /^Declined/);
+  await decide("Bea Lim", "Approve", "Waitlist");
+  await decide("Chen Wei", "Decline", "Declined");
   await expectStill(host, "the guest list, with the waitlist and a reply declined");
   for (const [guest, heading] of [
     [bea, "You’re on the waitlist, number 1."],
@@ -291,15 +291,16 @@ test("under reduced motion nothing M3 added moves: the code step, approval and t
   }
 
   // The invites page, an invite made and its delete dialog open.
-  await host.goto(`${manage}/invites`);
+  await host.goto(`${home(manage)}/invite`);
   await host.getByLabel("Name", { exact: true }).fill("Mei Lin");
   await host.getByRole("button", { name: "Make link" }).click();
   await expect(host.getByRole("status")).toHaveText("Made a link for Mei Lin.", { timeout: 15_000 });
   await expectStill(host, "the invites page, an invite made");
+  await openPerson(host, "Mei Lin");
   await host.getByRole("button", { name: "Delete the invite for Mei Lin" }).hover();
   await host.getByRole("button", { name: "Delete the invite for Mei Lin" }).click();
   await expect(host.getByRole("alertdialog")).toBeVisible();
-  await expectStill(host, "the invites page, the delete dialog");
+  await expectStill(host, "the panel of someone invited, the delete dialog");
 
   // A report, from the report form, and the operator's reports page.
   await page.goto(link);
@@ -417,14 +418,14 @@ test("under reduced motion the reactions, the album, the desktop editor and the 
 
   await page.setViewportSize({ width: 1024, height: 768 });
   await page.goto(editor);
-  await page.getByRole("navigation", { name: "Design the invitation" }).getByRole("button", { name: "Settings" }).click();
-  await expect(page.getByRole("dialog", { name: "Settings" })).toBeVisible();
-  await expectStill(page, "the Settings sheet beside the invitation at 1024 pixels");
+  await page.getByRole("button", { name: /^When:/ }).click();
+  await expect(page.getByRole("dialog", { name: "When" })).toBeVisible();
+  await expectStill(page, "the When sheet beside the invitation at 1024 pixels");
   await page.keyboard.press("Escape");
 
   // A second event, whose date is put to a vote.
   await page.goto("/events/new");
-  await expect(page).toHaveURL(/\/events\/[0-9a-f-]{36}$/, { timeout: 20_000 });
+  await expect(page).toHaveURL(/\/events\/[0-9a-f-]{36}\/edit$/, { timeout: 20_000 });
   await savedAfter(page, async () => {
     const title = page.getByRole("textbox", { name: "Event title" });
     await title.fill("Ada’s supper");
@@ -466,14 +467,14 @@ test("under reduced motion a guest's letter is still, in the Poster, the Broadsh
   test.slow();
   const host = await createPublished(browser, request, "still-letter", { title: "Ada’s supper club", start: "2027-03-06T19:00", plusOnes: "0" });
   const editor = host.page.url();
-  await host.page.goto(`${editor}/invites`);
+  await host.page.goto(`${home(editor)}/invite`);
   await host.page.getByRole("checkbox", { name: "Personal letters" }).click();
   await expect(host.page.getByRole("textbox", { name: "Letter", exact: true })).toBeVisible({ timeout: 15_000 });
   await host.page.getByRole("textbox", { name: "Letter", exact: true }).fill("Dear Mei,\nBring your guitar.");
   await host.page.getByLabel("Name", { exact: true }).fill("Mei");
   await host.page.getByRole("button", { name: "Make link" }).click();
   await expect(host.page.getByRole("status").filter({ hasText: /^Made a link for / })).toHaveText("Made a link for Mei.", { timeout: 15_000 });
-  const link = (await host.page.getByText(/\/i\/[A-Za-z0-9]{24}$/).textContent())!.trim();
+  const link = (await (await openPerson(host.page, "Mei")).getByText(/\/i\/[A-Za-z0-9]{24}$/).textContent())!.trim();
   await host.page.goto(editor);
 
   const page = await stillGuest(browser);
@@ -585,7 +586,7 @@ test("under reduced motion the album vote is still, while open and once closed w
   await album(host.page).getByLabel(/^Add photos/).setInputFiles([await photo("garden.jpg", "#2f6b3a"), await photo("cake.jpg", "#c0506a")]);
   await expect(album(host.page).locator("li[data-item]")).toHaveCount(2, { timeout: 20_000 });
   await host.page.goto(editor);
-  const block = (await openSettings(host.page)).locator('[data-slot="voting-block"]');
+  const block = (await openAlbum(host.page)).locator('[data-slot="voting-block"]');
   await savedAfter(host.page, () => block.getByRole("button", { name: "Start voting" }).click());
   await expect(block).toHaveAttribute("data-state", "open");
 

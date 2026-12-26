@@ -50,7 +50,7 @@ export async function notifyHostsOfRsvp(
       plusOnes: rsvp.plusOnes,
       // The whole party, as the waitlist counts it: the guest and their plus-ones.
       party: 1 + rsvp.plusOnes,
-      url: `${baseUrl()}/events/${event.id}/guests`,
+      url: `${baseUrl()}/events/${event.id}/people`,
     };
     const subject = t(`subject.${notice}`, values);
     const text = t(`body.${notice}`, values);

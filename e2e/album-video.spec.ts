@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import sharp from "sharp";
 import { expectNoSeriousViolations } from "./axe";
-import { createPublished, editSettings } from "./events";
+import { editAlbum, createPublished } from "./events";
 import { tabUntil } from "./keys";
 import { closeReply } from "./reply";
 import { expectStill } from "./still";
@@ -34,7 +34,7 @@ async function replyGoing(page: Page, link: string, name: string): Promise<Page>
 }
 
 const album = (page: Page) => page.locator('[data-slot="album"]');
-const albumGroup = (sheet: Locator) => sheet.getByRole("group", { name: "Album", exact: true });
+const albumGroup = (sheet: Locator) => sheet;
 
 // The video tile, once processing is done.
 async function readyTile(page: Page, ms = 90_000): Promise<Locator> {
@@ -341,7 +341,7 @@ test("a browser that refuses storage still plays and keeps the pick for the page
 
 test("a clip over the event's caps is refused before anything is sent", async ({ browser, request }) => {
   const host = await createPublished(browser, request, "video-caps", PAST);
-  await editSettings(host.page, async (sheet) => {
+  await editAlbum(host.page, async (sheet) => {
     await albumGroup(sheet).getByLabel("Longest video (min)").fill("1");
     await albumGroup(sheet).getByLabel("Largest video (MB)").fill("1");
   });
@@ -378,7 +378,7 @@ test("a dropped part is sent again, and the clip still becomes ready", async ({ 
 
 test("with videos not allowed, the picker takes photos only", async ({ browser, request }) => {
   const host = await createPublished(browser, request, "video-off", PAST);
-  await editSettings(host.page, (sheet) => albumGroup(sheet).getByLabel("Allow videos").uncheck());
+  await editAlbum(host.page, (sheet) => albumGroup(sheet).getByLabel("Allow videos").uncheck());
   const priya = await guestGoing(browser, host.link, "Priya Nair");
   const picker = album(priya).getByLabel("Add photos", { exact: true });
   await expect(picker).toBeVisible();
@@ -516,7 +516,7 @@ test("after a reload, a clip picked again resumes from the parts received", asyn
 test("a clip refused at the ask for its size names the video cap", async ({ browser, request }) => {
   const host = await createPublished(browser, request, "video-cap-late", PAST);
   const priya = await guestGoing(browser, host.link, "Priya Nair");
-  await editSettings(host.page, (sheet) => albumGroup(sheet).getByLabel("Largest video (MB)").fill("1"));
+  await editAlbum(host.page, (sheet) => albumGroup(sheet).getByLabel("Largest video (MB)").fill("1"));
   await album(priya).getByLabel("Add photos and videos").setInputFiles(H264);
   await expect(album(priya).getByRole("status").last()).toContainText("clip-h264.mp4: larger than 1 MB: it is 1.3 MB");
   await Promise.all([host.context.close(), priya.context().close()]);

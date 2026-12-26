@@ -38,8 +38,8 @@ async function reply(browser: Browser, link: string, status: Status, name: strin
 // From the editor, where the host is, through More, to the event's announcements.
 async function openAnnouncements(hostPage: Page) {
   await openMore(hostPage);
-  await hostPage.getByRole("link", { name: "Announcements" }).click();
-  await expect(hostPage.getByRole("heading", { name: "Announcements" })).toBeVisible();
+  await hostPage.getByRole("link", { name: "Updates" }).click();
+  await expect(hostPage.getByRole("heading", { name: "Updates" })).toBeVisible();
 }
 
 // Posts an announcement, emailed to the statuses given, and waits until the form has emptied,
@@ -72,7 +72,7 @@ test("an announcement is emailed only to the statuses the host picked, shows on 
 
   await openAnnouncements(host.page);
   await expect(
-    host.page.getByText("Everyone who opens the event link can read announcements on the page. The email goes to the guests you pick who gave an email."),
+    host.page.getByText("Everyone who opens the event link can read updates on the page. The email goes to the guests you pick who gave an email."),
   ).toBeVisible();
   // The email goes to Going and Maybe unless the host says otherwise.
   await expect(host.page.getByRole("checkbox", { name: "Going" })).toBeChecked();
@@ -100,10 +100,10 @@ test("an announcement is emailed only to the statuses the host picked, shows on 
 
   // The host takes it down, and it is gone from both pages. Its Delete says which announcement it
   // takes, by when it was posted; once it has gone, the focus is on the page's heading.
-  await host.page.getByRole("button", { name: /^Delete the announcement from \S/ }).click();
+  await host.page.getByRole("button", { name: /^Delete the update from \S/ }).click();
   await host.page.getByRole("alertdialog").getByRole("button", { name: "Delete it" }).click();
   await expect(host.page.getByText("Sent to Going")).toHaveCount(0, { timeout: 15_000 });
-  await expect(host.page.getByRole("heading", { level: 1, name: "Announcements" })).toBeFocused();
+  await expect(host.page.getByRole("heading", { level: 1, name: "Updates" })).toBeFocused();
   await page.reload();
   await expect(page.getByRole("heading", { name: "Ada’s birthday" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "From the host" })).toHaveCount(0);
@@ -154,7 +154,6 @@ test("“Send a reminder now” drafts a reminder the host can change and send, 
   await expect(host.page.getByRole("listitem").getByText(/See you there!/)).toBeVisible();
 
   // Calling the event off leaves it on the page.
-  await host.page.getByRole("link", { name: "Back to the event" }).click();
   await openMore(host.page);
   await host.page.getByRole("button", { name: "Cancel event" }).click();
   await host.page.getByRole("button", { name: "Cancel the event" }).click();
@@ -176,12 +175,12 @@ test("an event carries ten announcements, and the eleventh is refused", async ({
   const message = host.page.getByLabel("Message");
   await message.fill("Note 11");
   await host.page.getByRole("button", { name: "Send", exact: true }).click();
-  await expect(host.page.locator("form").getByRole("alert")).toHaveText("Ten announcements is the most an event can carry. Delete one to post another.", {
+  await expect(host.page.locator("form").getByRole("alert")).toHaveText("Ten updates is the most an event can carry. Delete one to post another.", {
     timeout: 15_000,
   });
   // The words are kept for when one has been deleted.
   await expect(message).toHaveValue("Note 11");
-  await expect(host.page.getByRole("button", { name: /^Delete the announcement from \S/ })).toHaveCount(10);
+  await expect(host.page.getByRole("button", { name: /^Delete the update from \S/ })).toHaveCount(10);
 
   await host.context.close();
 });

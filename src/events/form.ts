@@ -151,7 +151,7 @@ export function parseWhen(fields: WhenFields): { ok: true; when: EventWhen } | {
   return { ok: true, when: { startsAt, endsAt, allDay: fields.allDay, timeZone: fields.timeZone } };
 }
 
-// Everything a guest does not see (M4 spec, "Settings sheet"): who may come and bring whom, what
+// Everything a guest does not see (event workspace spec, "Settings"): who may come and bring whom, what
 // they are asked, who sees the album, and what is emailed. Who sees the list and whether the event
 // takes comments are switched in Arrange with their sections (M8 ticket 26).
 export type EventSettings = Omit<EventInput, "title" | "startsAt" | "endsAt" | "allDay" | "timeZone" | "location" | "description" | "descriptionRich">;
@@ -217,33 +217,45 @@ export function parseEventSettings(fields: SettingsFields): { ok: true; settings
   };
 }
 
-// The album's settings, the videos' among them, which the Settings sheet leaves out while the
-// operator has the Album or Videos switched off (M8 ticket 01).
+// The four parts settings are saved in (event workspace spec, "Saving"): three on the Settings page
+// and the album's on the Album tab. Who sees the guest list and comments are the page's sections, and
+// are changed as Arrange changes them.
 const VIDEO_SETTINGS = ["albumVideosAllowed", "albumMaxVideoMinutes", "albumMaxVideoMb", "albumCopySizes"] as const;
-const ALBUM_SETTINGS = ["albumVisibility", "albumApprovalRequired", "notifyOnPhoto", ...VIDEO_SETTINGS, "albumKeepTakenAt", "albumKeepCamera", "albumOrder"] as const;
-type AlbumSettingsField = (typeof ALBUM_SETTINGS)[number];
+const PHOTO_MAIL = ["followUpEnabled", "notifyOnPhoto"] as const;
+export const SETTINGS_PARTS = {
+  who: ["inviteOnly", "capacity", "plusOnesAllowed", "requirePlusOneNames", "approvalRequired"],
+  ask: ["emailField", "verifyEmail", "phoneField"],
+  emails: ["remindersEnabled", ...PHOTO_MAIL, "notifyOnRsvp", "notifyOnComment"],
+  album: ["albumVisibility", "albumApprovalRequired", ...VIDEO_SETTINGS, "albumKeepTakenAt", "albumKeepCamera", "albumOrder"],
+} as const satisfies Record<string, readonly (keyof EventSettings)[]>;
 
-// The groups the Settings sheet drew, which it names in one hidden field, "drawnGroups", as
-// "album videos", "album" or nothing (the whole-branch review, finding 3).
-export type DrawnGroups = { album: boolean; videos: boolean };
+export type SettingsPart = keyof typeof SETTINGS_PARTS;
 
-export function parseDrawnGroups(raw: string): DrawnGroups {
-  const named = raw.split(/\s+/);
-  return { album: named.includes("album"), videos: named.includes("videos") };
+export function isSettingsPart(value: unknown): value is SettingsPart {
+  return typeof value === "string" && Object.hasOwn(SETTINGS_PARTS, value);
 }
 
-// What the sheet posted, with each group it left out taken from what the event has, written as the
-// sheet would post it, so that saving keeps the event's values for it. Otherwise saving with the
-// album off would turn its approval off, and with that approve every photo that waits. A group is
-// taken as posted only where the sheet drew it (`drawn`) and the site has it on as the save arrives
-// (`on`): a sheet drawn while the operator had Videos off, used after it is back on, posts none of
-// the video fields, which would otherwise read as Allow videos off and no sizes (the whole-branch
-// review, finding 3).
-export function keptSettings(posted: SettingsFields, stored: Pick<EventSettings, AlbumSettingsField>, on: { album: boolean; videos: boolean }, drawn: DrawnGroups): SettingsFields {
-  const album = on.album && drawn.album;
-  const kept = !album ? ALBUM_SETTINGS : !on.videos || !drawn.videos ? VIDEO_SETTINGS : [];
+// What a save of one part changes, and nothing else, so that two hosts with the page open never undo
+// each other's changes in another part. A form names the controls it drew (`drawn`), since a box left
+// unticked is not posted: a control it left out, because it does not matter just now or the operator
+// has its feature off, keeps what the event has. A field the site has off as the save arrives is
+// kept too, whatever was drawn: otherwise a page left open while the operator switched the Album off
+// and on could turn its approval off, and with that approve every photo that waits.
+export function partChanges(
+  part: SettingsPart,
+  posted: Partial<SettingsFields>,
+  drawn: readonly string[],
+  stored: EventSettings,
+  on: { album: boolean; videos: boolean },
+): { ok: true; changes: Partial<EventSettings> } | { ok: false; error: EventFormError } {
+  const off: readonly string[] = [...(on.album ? [] : [...PHOTO_MAIL, ...SETTINGS_PARTS.album]), ...(on.album && on.videos ? [] : VIDEO_SETTINGS)];
+  const taken = SETTINGS_PARTS[part].filter((field) => drawn.includes(field) && !off.includes(field));
   const asPosted = (value: string | number | boolean | null | readonly string[]) => (typeof value === "boolean" ? value : value === null ? "" : Array.isArray(value) ? [...value] : String(value));
-  return { ...posted, ...Object.fromEntries(kept.map((field) => [field, asPosted(stored[field])])) };
+  const all = Object.values(SETTINGS_PARTS).flat() as (keyof EventSettings)[];
+  const fields = Object.fromEntries(all.map((field) => [field, (taken as string[]).includes(field) ? posted[field] : asPosted(stored[field])])) as SettingsFields;
+  const parsed = parseEventSettings(fields);
+  if (!parsed.ok) return parsed;
+  return { ok: true, changes: Object.fromEntries(taken.map((field) => [field, parsed.settings[field]])) as Partial<EventSettings> };
 }
 
 // A capacity is a whole number written in digits, within the range; empty is no capacity at all.

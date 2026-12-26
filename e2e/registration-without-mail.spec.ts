@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "./test";
-import { createDraft, openSettings, publishInEditor, savedAfter } from "./events";
+import { openPerson, home, createDraft, openSettings, publishInEditor, savedAfter } from "./events";
 import { dismissOperatorWelcome, newHost, offersSiteSettings, signUp, toSiteSettings } from "./hosts";
 import { recreate, setupLink } from "./instances";
 
@@ -119,26 +119,42 @@ test("the sign-in page of an instance without mail has no sign-in link form", as
 });
 
 // From invites.spec.ts (M6 ticket 06), here as this project owns this instance: without mail, an
-// invite with an email on a published event has its link to copy and no Send, and the page offers
-// no "Send to everyone not yet sent". Once invite-only is on, the page says that only the people
+// invite with an email on a published event has its link to copy and no Send, and neither page
+// offers "Send to everyone not yet sent". Once invite-only is on, the page says that only the people
 // without an email can get in (M6 ticket 08).
+// Event workspace spec: without mail nobody is asked for an email, no kind of event asks for one, and
+// Emails says that none are sent.
+test("without mail a new event asks for no email, and neither does any kind of event", async () => {
+  await createDraft(firstHost, { title: "Ada’s dinner", start: "2027-03-06T19:00" });
+  await firstHost.goto(`${home(firstHost)}/publish`);
+  const answer = (part: string) => firstHost.locator(`[data-part="${part}"] [data-slot="part-answer"]`);
+  await expect(answer("emails")).toHaveText("This site cannot send email");
+  await expect(answer("ask")).toHaveText("No email");
+  const kinds = firstHost.getByRole("group", { name: "The closest kind of event" });
+  await expect(kinds.getByRole("radio", { name: "Open party", exact: true })).toBeChecked();
+  await savedAfter(firstHost, () => kinds.getByRole("radio", { name: "Sit-down dinner", exact: true }).check());
+  await expect(answer("ask")).toHaveText("No email · 1 question");
+  await expect(kinds.getByRole("radio", { name: "Sit-down dinner", exact: true })).toBeChecked();
+});
+
 test("an invite list without mail has links to copy and no way to email the invitation", async () => {
   await createDraft(firstHost, { title: "Ada’s supper club", start: "2027-03-06T19:00" });
   await publishInEditor(firstHost);
-  await firstHost.goto(`${firstHost.url()}/invites`);
+  await firstHost.goto(`${home(firstHost.url())}/invite`);
   await firstHost.getByLabel("Name", { exact: true }).fill("Mei Lin");
   await firstHost.getByLabel("Email", { exact: true }).fill("mei@example.test");
   await firstHost.getByRole("button", { name: "Make link" }).click();
   await expect(firstHost.getByRole("status")).toHaveText("Made a link for Mei Lin.", { timeout: 15_000 });
+  await expect(firstHost.getByRole("button", { name: /^Send/ })).toHaveCount(0);
+  await openPerson(firstHost, "Mei Lin");
   await expect(firstHost.getByRole("button", { name: "Copy link for Mei Lin" })).toBeVisible();
   await expect(firstHost.getByRole("button", { name: /^Send/ })).toHaveCount(0);
   await expect(firstHost.getByText("Invitations can be emailed while the event is published.")).toHaveCount(0);
 
-  await firstHost.goto(firstHost.url().replace(/\/invites$/, ""));
   const sheet = await openSettings(firstHost);
   await savedAfter(firstHost, () =>
-    sheet.getByRole("group", { name: "Guests", exact: true }).getByLabel("Invite-only: only people on the invite list can open the invitation", { exact: true }).check(),
+    sheet.getByLabel("Only people you invite", { exact: true }).check(),
   );
-  await sheet.getByRole("link", { name: "Manage the invite list" }).click();
+  await firstHost.goto(`${home(firstHost)}/invite`);
   await expect(firstHost.getByText("This site cannot send email, so only the people here without an email can get in.")).toBeVisible();
 });

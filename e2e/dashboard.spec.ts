@@ -1,6 +1,6 @@
 import sharp from "sharp";
 import { expectNoSeriousViolations } from "./axe";
-import { createDraft, createPublished, openDesign, openMore, pickDesign, publishInEditor, setWhere, toEditor } from "./events";
+import { openPerson, home, createDraft, createPublished, openDesign, openMore, pickDesign, publishInEditor, setWhere, toEditor } from "./events";
 import { worstContrast } from "./contrast";
 import { newHost, signUpVerified } from "./hosts";
 import { sql } from "./instances";
@@ -42,11 +42,11 @@ test("the soonest published event is Next up, and the others are under Coming up
   // A draft is never Next up, however soon, and nothing is on two shelves.
   await expect(page.getByText("Not ready yet")).toHaveCount(1);
 
-  await nextUp.getByRole("link", { name: "Guests" }).click();
-  await expect(page).toHaveURL(`${supper}/guests`);
+  await nextUp.getByRole("link", { name: "People" }).click();
+  await expect(page).toHaveURL(`${home(supper)}/people`);
   await page.goto("/dashboard");
-  await region(page, "Next up").getByRole("link", { name: "Share" }).click();
-  await expect(page).toHaveURL(`${supper}/share`);
+  await region(page, "Next up").getByRole("link", { name: "Invite", exact: true }).click();
+  await expect(page).toHaveURL(`${home(supper)}/invite`);
   await page.goto("/dashboard");
   await region(page, "Next up").getByRole("link", { name: "Edit" }).click();
   await expect(page).toHaveURL(supper);
@@ -74,7 +74,8 @@ test("a reply waiting for approval shows on Next up as one to approve", async ({
   await expect(waiting.getByRole("heading", { level: 3 })).toHaveText(["Ada’s supper club"]);
   await expectNoSeriousViolations(host.page, "a dashboard with something waiting");
   await waiting.getByRole("link", { name: "1 reply to approve" }).click();
-  await expect(host.page).toHaveURL(/\/guests$/);
+  await expect(host.page).toHaveURL(/\/people\?show=pending$/);
+  await openPerson(host.page, "Asha Menon", "pending");
   await host.page.getByRole("button", { name: "Approve" }).click();
   await expect(host.page.getByRole("button", { name: "Approve" })).toHaveCount(0, { timeout: 15_000 });
   await host.page.goto("/dashboard");
@@ -106,13 +107,13 @@ test("what waits for a host is in one place: email that failed, a place guests d
 
   sql(`insert into invite (event_id, name, token) values ('${id}', 'Priya', '${id}-1'), ('${id}', 'Mei', '${id}-2')`);
   sql(`insert into mail_outbox (event_id, "to", subject, text, kind, mail_token, attempts, last_error, failed_at) select event_id, email, 'You’re going', 'x', 'confirmation', mail_token, 7, '550', now() from rsvp where event_id = '${id}'`);
-  await host.page.goto(`/events/${id}`);
+  await host.page.goto(`/events/${id}/edit`);
   await setWhere(host.page, "The town hall");
   await host.page.goto("/dashboard");
   const waiting = region(host.page, "Waiting for you");
   await expect(waiting.getByRole("link")).toHaveText(["1 email could not be sent", "1 guest does not know the new time or place", "2 invited people have not replied"]);
   await waiting.getByRole("link", { name: "2 invited people" }).click();
-  await expect(host.page).toHaveURL(/\/invites$/);
+  await expect(host.page).toHaveURL(/\/people\?show=noReply$/);
   await host.context.close();
 });
 
@@ -136,7 +137,7 @@ test("a host with no events is offered one way to start", async ({ page, request
   await expect(page.getByRole("heading", { name: "Make your first invitation" })).toBeVisible();
   await expect(region(page, "Next up")).toHaveCount(0);
   await page.getByRole("link", { name: "Start an invitation" }).click();
-  await expect(page).toHaveURL(/\/events\/[0-9a-f-]{36}$/, { timeout: 20_000 });
+  await expect(page).toHaveURL(/\/events\/[0-9a-f-]{36}\/edit$/, { timeout: 20_000 });
 });
 
 test("an event with the host's own picture shows that picture on the dashboard", async ({ browser, request }) => {

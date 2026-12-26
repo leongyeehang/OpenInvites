@@ -1,5 +1,5 @@
 import { expect, expectNotFoundAsSent, test } from "./test";
-import { createDraft, createPublished, eventLinkIn, openMore, publishInEditor, savedAfter, setAbout, setWhen, setWhere, typeTitle } from "./events";
+import { home, createDraft, createPublished, eventLinkIn, publishInEditor, savedAfter, setAbout, setWhen, setWhere, typeTitle } from "./events";
 import { newHost, signUp, signUpVerified, verifyEmail } from "./hosts";
 
 test("a host must verify their email before creating an event, and the page offers a resend", async ({
@@ -25,7 +25,7 @@ test("a host makes an event on the invitation itself, from New event to publishe
   const host = await signUpVerified(page, request, "publish");
   await page.goto("/dashboard");
   await page.getByRole("banner").getByRole("link", { name: "New event" }).click();
-  await expect(page).toHaveURL(/\/events\/[0-9a-f-]{36}$/, { timeout: 20_000 });
+  await expect(page).toHaveURL(/\/events\/[0-9a-f-]{36}\/edit$/, { timeout: 20_000 });
   // A blank invitation, a draft, and nothing a guest would call a form.
   const title = page.getByRole("textbox", { name: "Event title" });
   await expect(title).toHaveText("");
@@ -196,23 +196,17 @@ test("an event address a host mistypes is not found, on each of the event's page
   await signUp(page, newHost("mistyped"));
   for (const path of [
     "/events/not-an-event",
-    "/events/not-an-event/share",
-    "/events/not-an-event/guests",
-    "/events/not-an-event/announcements",
-    "/events/not-an-event/hosts",
+    ...["edit", "people", "invite", "updates", "album", "settings", "publish", "hosts", "wall"].map((each) => `/events/not-an-event/${each}`),
     "/events/0192a7b8-0000-7000-8000-00000000000",
     // Next.js routes these to the event pages, with "new" for the event.
-    "/events/new/share",
-    "/events/new/guests",
-    "/events/new/announcements",
-    "/events/new/hosts",
+    ...["edit", "people", "invite", "updates", "album", "settings", "publish", "hosts"].map((each) => `/events/new/${each}`),
   ]) {
     await expectNotFoundAsSent(await page.goto(path));
     await expect(page.getByRole("heading", { name: "Page not found" })).toBeVisible();
   }
 });
 
-test("a host cannot open another host's event settings", async ({ page, request, browser }) => {
+test("a host cannot open another host's event, on any of its pages", async ({ page, request, browser }) => {
   test.slow();
   await signUpVerified(page, request, "owner");
   await createDraft(page, { title: "Mine", start: "2027-06-01T12:00" });
@@ -221,32 +215,32 @@ test("a host cannot open another host's event settings", async ({ page, request,
   const other = await browser.newContext();
   const otherPage = await other.newPage();
   await signUp(otherPage, newHost("intruder"));
-  await otherPage.goto(manageUrl);
-  await expect(otherPage.getByRole("heading", { name: "Page not found" })).toBeVisible();
+  for (const path of ["", "/edit", "/people", "/invite", "/updates", "/album", "/settings", "/publish", "/hosts"]) {
+    await otherPage.goto(`${home(manageUrl)}${path}`);
+    await expect(otherPage.getByRole("heading", { name: "Page not found" }), path).toBeVisible();
+  }
   await other.close();
 });
 
 test("the host sees how often the event page was opened by people other than the hosts", async ({ browser, request }) => {
   test.slow();
   const { context, page, link } = await createPublished(browser, request, "views", { title: "Counted", start: "2027-07-01T12:00" });
-  const manage = page.url();
-  // Said in the editor's More.
+  // Said on the event's Overview.
+  const overview = home(page);
   const opened = async (count: string) => {
-    await openMore(page);
-    await expect(page.getByText(`Opened ${count}`)).toBeVisible();
+    await page.goto(overview);
+    await expect(page.getByRole("region", { name: "The plan" }).getByText(count, { exact: true })).toBeVisible();
   };
 
   await page.goto(link);
   await page.goto(link);
   await page.goto(link);
-  await page.goto(manage);
   await opened("0 times");
 
   const guest = await browser.newContext();
   const guestPage = await guest.newPage();
   await guestPage.goto(link);
   await guestPage.goto(link);
-  await page.goto(manage);
   await opened("2 times");
 
   await guest.close();
@@ -257,21 +251,15 @@ test("a draft a guest opens is not counted, and one opening reads once", async (
   test.slow();
   await signUpVerified(page, request, "draftviews");
   const link = await createDraft(page, { title: "Not yet", start: "2027-07-02T12:00" });
-  const manage = page.url();
 
   const guest = await browser.newContext();
   const guestPage = await guest.newPage();
   await guestPage.goto(link);
   await expect(guestPage.getByRole("heading", { name: "This invitation isn’t ready yet" })).toBeVisible();
-  await page.goto(manage);
-  await openMore(page);
-  await expect(page.getByText("Opened 0 times")).toBeVisible();
-  await page.keyboard.press("Escape");
 
   await publishInEditor(page);
   await guestPage.goto(link);
-  await page.goto(manage);
-  await openMore(page);
-  await expect(page.getByText("Opened once")).toBeVisible();
+  await page.goto(home(page));
+  await expect(page.getByRole("region", { name: "The plan" }).getByText("1 time", { exact: true })).toBeVisible();
   await guest.close();
 });

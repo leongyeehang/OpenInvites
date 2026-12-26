@@ -1,5 +1,5 @@
 import type { APIRequestContext } from "@playwright/test";
-import { createPublished, type DraftFields, editSettings } from "./events";
+import { openPerson, home, createPublished, type DraftFields, editSettings } from "./events";
 import { latestMailTo, mailCountTo, newHost } from "./hosts";
 import { clientAddress, expect, test } from "./test";
 
@@ -37,16 +37,14 @@ test("a guest proves their email with the code it was sent, keeps it proven whil
   const email = newHost("code-guest").email;
   const changed = newHost("code-changed").email;
 
-  // The host's check waits while the form asks for no email.
+  // The host's check is there only while the form asks for an email, and is kept meanwhile.
   await editSettings(host.page, async (sheet) => {
-    const contact = sheet.getByRole("group", { name: "Contact details" });
+    const contact = sheet;
     const check = contact.getByLabel("Check the email with a code");
     await expect(check).toBeChecked();
     await contact.getByLabel("Email", { exact: true }).selectOption("none");
-    await expect(check).toBeDisabled();
-    await expect(check).not.toBeChecked();
+    await expect(check).toHaveCount(0);
     await contact.getByLabel("Email", { exact: true }).selectOption("optional");
-    await expect(check).toBeEnabled();
     await expect(check).toBeChecked();
   });
 
@@ -83,8 +81,7 @@ test("a guest proves their email with the code it was sent, keeps it proven whil
   await expect(sheet.getByText(`We’ll reach you at ${email}.`)).toBeVisible();
 
   // The host's list marks the address as proven.
-  await host.page.goto(`${manage}/guests`);
-  const going = host.page.getByRole("region", { name: /^Going/ });
+  const going = await openPerson(host.page, "Priya Nair", "going");
   await expect(going.getByText(email, { exact: true })).toBeVisible();
   await expect(going.getByText("Email checked", { exact: true })).toHaveCount(1);
 

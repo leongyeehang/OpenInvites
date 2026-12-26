@@ -1,5 +1,5 @@
 import { expectNoSeriousViolations } from "./axe";
-import { createDraft, createPublished, type DraftFields, eventLinkIn, openMore, openSettings, publishInEditor, savedAfter, typeTitle } from "./events";
+import { home, expectPeople, openPerson, createDraft, createPublished, type DraftFields, eventLinkIn, openMore, openSettings, publishInEditor, savedAfter, typeTitle } from "./events";
 import { latestMailTo, mailCountTo, newHost, signUpVerified } from "./hosts";
 import { openMyReply, replyBar } from "./reply";
 import { clientAddress, expect, test, type APIRequestContext, type Browser, type Page } from "./test";
@@ -29,7 +29,7 @@ import { clientAddress, expect, test, type APIRequestContext, type Browser, type
 // stays in after opening someone else's forwarded link; a host's correction of a replied guest's
 // email on the guest list reaches her invite, and a code to the new address lets her in.
 
-const INVITE_ONLY = "Invite-only: only people on the invite list can open the invitation";
+const INVITE_ONLY = "Only people you invite";
 const SENT = "If that email is on the invite list, a code is on its way.";
 const INVITE_LINK = /^https?:\/\/\S+\/i\/[A-Za-z0-9]{24}$/;
 const EDIT_LINK = /^https?:\/\/\S+\/r\/\S+$/;
@@ -47,27 +47,30 @@ async function newGuest(browser: Browser): Promise<Page> {
   return context.newPage();
 }
 
-// The host, in the editor, turns invite-only on, and follows the sheet's link to the invite list.
+// The host turns invite-only on in the event's Settings, and goes on to Invite people.
 async function turnInviteOnlyOn(page: Page) {
-  const sheet = await openSettings(page);
-  await savedAfter(page, () => sheet.getByRole("group", { name: "Guests", exact: true }).getByLabel(INVITE_ONLY, { exact: true }).check());
-  await expect(sheet.getByText(HINT, { exact: true })).toBeVisible();
-  await sheet.getByRole("link", { name: "Manage the invite list" }).click();
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Invites");
+  const settings = await openSettings(page);
+  await expect(settings.getByText(HINT, { exact: true })).toBeVisible();
+  await savedAfter(page, () => settings.getByRole("radio", { name: INVITE_ONLY, exact: true }).check());
+  await page.getByRole("link", { name: "Invite people", exact: true }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Invite people");
 }
 
-function inviteRow(hostPage: Page, name: string) {
-  return hostPage.getByRole("listitem").filter({ has: hostPage.getByText(name, { exact: true }) });
-}
+// Someone's panel on the People page, that says they replied Going, with their invite in it.
+const goingWithInvite = async (hostPage: Page, name: string) => (await openPerson(hostPage, name, "going")).locator('[data-slot="person-invite"]');
 
-// The host makes an invite on the invites page, which is open, and reads its link from its row.
+// The host makes an invite on Invite people, which is open, and reads its link from their panel on
+// the People page, then goes back for the next.
 async function makeInvite(hostPage: Page, name: string, { email, phone }: { email?: string; phone?: string }): Promise<string> {
   await hostPage.getByLabel("Name", { exact: true }).fill(name);
   if (email) await hostPage.getByLabel("Email", { exact: true }).fill(email);
   if (phone) await hostPage.getByLabel("Phone number", { exact: true }).fill(phone);
   await hostPage.getByRole("button", { name: "Make link" }).click();
   await expect(hostPage.getByRole("status").filter({ hasText: /^Made a link for / })).toHaveText(`Made a link for ${name}.`, { timeout: 15_000 });
-  return (await inviteRow(hostPage, name).getByText(INVITE_LINK).textContent())!.trim();
+  const forms = hostPage.url();
+  const link = (await (await openPerson(hostPage, name)).getByText(INVITE_LINK).textContent())!.trim();
+  await hostPage.goto(forms);
+  return link;
 }
 
 // The locked page: the host's name and the way in, nothing of the event.
@@ -161,8 +164,7 @@ test("an invitee proves their email on each device to open an invite-only event;
   await expect(mei.getByText("You’re going!")).toBeVisible({ timeout: 15_000 });
   await expect(mei.getByText(meiLink, { exact: true })).toBeVisible();
   expect(await mailCountTo(request, meiEmail)).toBe(1);
-  await host.page.reload();
-  await expect(inviteRow(host.page, "Mei Lin").getByText("Replied · Going", { exact: true })).toBeVisible();
+  await goingWithInvite(host.page, "Mei Lin");
 
   // The page is open to her, the calendar file too, and still no preview card for anyone.
   expect((await mei.request.get(`${host.link}/calendar.ics`)).status()).toBe(200);
@@ -202,10 +204,11 @@ test("an invitee proves their email on each device to open an invite-only event;
 
   // The host deletes Mei's invite: her pass goes with it, and though her reply stays, her devices
   // are locked out.
-  await host.page.goto(`${editor}/invites`);
-  await host.page.getByRole("button", { name: "Delete the invite for Mei Lin" }).click();
+  await host.page.goto(editor);
+  const meiInvite = await goingWithInvite(host.page, "Mei Lin");
+  await meiInvite.getByRole("button", { name: "Delete the invite for Mei Lin" }).click();
   await host.page.getByRole("alertdialog", { name: "Delete the invite for Mei Lin?" }).getByRole("button", { name: "Delete invite" }).click();
-  await expect(host.page.getByText("Mei Lin", { exact: true })).toHaveCount(0);
+  await expect(meiInvite).toHaveCount(0);
   for (const device of [mei, meiLaptop]) {
     await device.goto(host.link);
     await expectLocked(device, host.name);
@@ -250,7 +253,7 @@ test("a cancelled invite-only event shows its notice only to the invited", async
   await dev.goto(devLink);
   await expect(dev.getByRole("heading", { name: SECRET.title })).toBeVisible();
 
-  await host.page.goto(host.page.url().replace(/\/invites$/, ""));
+  await host.page.goto(`${home(host.page)}/edit`);
   await openMore(host.page);
   await host.page.getByRole("button", { name: "Cancel event" }).click();
   await host.page.getByRole("button", { name: "Cancel the event" }).click();
@@ -272,7 +275,7 @@ test("an invite-only event still voting on its date refuses an outsider's vote",
   const hostPage = await context.newPage();
   const { name } = await signUpVerified(hostPage, request, "invite-only-poll");
   await hostPage.goto("/events/new");
-  await expect(hostPage).toHaveURL(/\/events\/[0-9a-f-]{36}$/, { timeout: 20_000 });
+  await expect(hostPage).toHaveURL(/\/events\/[0-9a-f-]{36}\/edit$/, { timeout: 20_000 });
   await typeTitle(hostPage, "Ada’s secret supper");
   await hostPage.getByRole("button", { name: /^When:/ }).click();
   const when = hostPage.getByRole("dialog", { name: "When" });
@@ -298,7 +301,7 @@ test("an invite-only event still voting on its date refuses an outsider's vote",
   await expectLocked(page, name);
 
   // No vote was counted.
-  await hostPage.goto(hostPage.url().replace(/\/invites$/, ""));
+  await hostPage.goto(`${home(hostPage)}/edit`);
   await expect(hostPage.getByRole("button", { name: /^When:/ })).toHaveAccessibleName("When: Date to be decided · no votes yet");
   await context.close();
 });
@@ -339,7 +342,7 @@ test("turning invite-only on invites everyone who replied, says whom the link al
 
   // Before it is invite-only, the host invites Alice by her email; she replies through the event
   // link instead, with that email, as she typed it.
-  await host.page.goto(`${editor}/invites`);
+  await host.page.goto(`${home(editor)}/invite`);
   const aliceLink = await makeInvite(host.page, "Alice Wong", { email: aliceEmail });
   const alice = await newGuest(browser);
   await reply(alice, host.link, { name: "Alice Wong", email: aliceEmail.replace(/^./, (first) => first.toUpperCase()) });
@@ -352,21 +355,25 @@ test("turning invite-only on invites everyone who replied, says whom the link al
   const devLink = await reply(dev, host.link, { name: "Dev Patel", phone: "+65 9123 4567" });
 
   // The host turns invite-only on: Ana and Dev are on the invite list, as replied, and only Dev's
-  // row says that his link alone lets anyone in. Alice's reply is tied to the invite the host made
-  // for her: one row, replied.
+  // panel says that his link alone lets anyone in. Alice's reply is tied to the invite the host made
+  // for her: she is one person, with both.
   await host.page.goto(editor);
   await turnInviteOnlyOn(host.page);
   await expect(host.page.getByText(BANNER, { exact: true })).toBeVisible();
-  await expect(host.page.getByRole("button", { name: /^Delete the invite for / })).toHaveCount(3);
-  await expect(host.page.getByRole("button", { name: "Delete the invite for Alice Wong" })).toHaveCount(1);
-  await expect(inviteRow(host.page, "Alice Wong").getByText("Replied · Going", { exact: true })).toBeVisible();
-  await expect(inviteRow(host.page, "Ana Silva").getByText("Replied · Going", { exact: true })).toBeVisible();
-  await expect(inviteRow(host.page, "Ana Silva").getByText(anaEmail, { exact: true })).toBeVisible();
-  await expect(inviteRow(host.page, "Ana Silva").getByText(LINK_LETS_IN)).toHaveCount(0);
-  await expect(inviteRow(host.page, "Dev Patel").getByText("Replied · Going", { exact: true })).toBeVisible();
-  await expect(inviteRow(host.page, "Dev Patel").getByText("+65 9123 4567", { exact: true })).toBeVisible();
-  await expect(inviteRow(host.page, "Dev Patel").getByText(LINK_LETS_IN, { exact: true })).toBeVisible();
-  await expectNoSeriousViolations(host.page, "the invite list of an invite-only event");
+  // They have all replied, so there is nobody to go and see.
+  await expect(host.page.getByRole("link", { name: /in People$/ })).toHaveCount(0);
+  await expectNoSeriousViolations(host.page, "Invite people for an invite-only event");
+  await expectPeople(host.page, { All: 3, Going: 3, "No reply": 0 });
+  const invite = await goingWithInvite(host.page, "Alice Wong");
+  await expect(invite.getByRole("button", { name: "Delete the invite for Alice Wong" })).toBeVisible();
+  await goingWithInvite(host.page, "Ana Silva");
+  await expect(invite).toBeVisible();
+  await expect(host.page.locator('[data-slot="person"]').getByText(anaEmail, { exact: true })).toBeVisible();
+  await expect(host.page.getByText(LINK_LETS_IN)).toHaveCount(0);
+  await goingWithInvite(host.page, "Dev Patel");
+  await expect(host.page.locator('[data-slot="person"]').getByText("+65 9123 4567", { exact: true })).toBeVisible();
+  await expect(invite.getByText(LINK_LETS_IN, { exact: true })).toBeVisible();
+  await expectNoSeriousViolations(host.page, "a replied guest's panel on an invite-only event");
 
   // A stranger is locked out, and asking for a code with an email on the other event's list gets
   // the answer anyone gets, and sends nothing (counted at the end).
@@ -444,18 +451,19 @@ test("turning invite-only on invites everyone who replied, says whom the link al
   await expectLocked(ana, host.name);
   await expect(ana.getByLabel("Your email")).toHaveValue(anaEmail);
 
-  // The banner's link opens the editor's settings, where the host turns invite-only off: the
-  // invite list keeps everyone, without the banner or the warning, and nobody is locked out.
+  // The banner's link opens that part of Settings, where the host turns invite-only off: everyone
+  // keeps their invite, without the banner or the warning, and nobody is locked out.
+  await host.page.goto(`${home(editor)}/invite`);
   await host.page.getByRole("link", { name: "Change it in the event’s settings" }).click();
-  const sheet = host.page.getByRole("dialog", { name: "Settings" });
-  await expect(sheet).toBeVisible();
-  await savedAfter(host.page, () => sheet.getByRole("group", { name: "Guests", exact: true }).getByLabel(INVITE_ONLY, { exact: true }).uncheck());
-  await sheet.getByRole("link", { name: "Manage the invite list" }).click();
-  await expect(host.page.getByRole("heading", { level: 1 })).toHaveText("Invites");
+  const anyone = host.page.getByRole("radio", { name: "Anyone with the link", exact: true });
+  await expect(anyone).toBeVisible();
+  await savedAfter(host.page, () => anyone.check());
+  await host.page.getByRole("link", { name: "Invite people", exact: true }).click();
+  await expect(host.page.getByRole("heading", { level: 1 })).toHaveText("Invite people");
   await expect(host.page.getByText(BANNER)).toHaveCount(0);
-  await expect(host.page.getByText(LINK_LETS_IN)).toHaveCount(0);
-  await expect(host.page.getByRole("button", { name: /^Delete the invite for / })).toHaveCount(3);
-  await expect(inviteRow(host.page, "Ana Silva").getByText("Replied · Going", { exact: true })).toBeVisible();
+  await expectPeople(host.page, { All: 3 });
+  await goingWithInvite(host.page, "Ana S.");
+  await expect(invite).toBeVisible();
   await ana.reload();
   await expectInWithReply(ana, SECRET.title);
 
@@ -464,9 +472,9 @@ test("turning invite-only on invites everyone who replied, says whom the link al
   const samLink = await reply(page, host.link, { name: "Sam Tan" });
   await host.page.goto(editor);
   await turnInviteOnlyOn(host.page);
-  await expect(host.page.getByRole("button", { name: /^Delete the invite for / })).toHaveCount(4);
-  await expect(inviteRow(host.page, "Sam Tan").getByText("Replied · Going", { exact: true })).toBeVisible();
-  await expect(inviteRow(host.page, "Sam Tan").getByText(LINK_LETS_IN, { exact: true })).toBeVisible();
+  await expectPeople(host.page, { All: 4 });
+  await goingWithInvite(host.page, "Sam Tan");
+  await expect(invite.getByText(LINK_LETS_IN, { exact: true })).toBeVisible();
   await page.goto(samLink);
   await expectInWithReply(page, SECRET.title);
 
@@ -487,18 +495,17 @@ test("a host's correction of a replied guest's email on the guest list reaches h
   await reply(kim, host.link, { name: "Kim Ho", email: typo });
   await kim.context().close();
   await turnInviteOnlyOn(host.page);
-  await expect(inviteRow(host.page, "Kim Ho").getByText(typo, { exact: true })).toBeVisible();
 
-  // The host corrects it on the guest list; her invite's row shows the address she can prove.
-  await host.page.goto(`${editor}/guests`);
+  // The host corrects it in her panel, which then shows the address she can prove.
+  const panel = await openPerson(host.page, "Kim Ho", "going");
+  await expect(panel.getByText(typo, { exact: true })).toBeVisible();
   await host.page.getByRole("button", { name: "Edit" }).click();
-  await expect(host.page.getByLabel("Email")).toHaveValue(typo);
-  await host.page.getByLabel("Email").fill(kimEmail);
+  await expect(panel.getByLabel("Email")).toHaveValue(typo);
+  await panel.getByLabel("Email").fill(kimEmail);
   await host.page.getByRole("button", { name: "Save" }).click();
   await expect(host.page.getByText("Saved.")).toBeVisible({ timeout: 15_000 });
-  await host.page.goto(`${editor}/invites`);
-  await expect(inviteRow(host.page, "Kim Ho").getByText(kimEmail, { exact: true })).toBeVisible();
-  await expect(inviteRow(host.page, "Kim Ho").getByText(typo, { exact: true })).toHaveCount(0);
+  await expect(panel.getByText(kimEmail, { exact: true })).toBeVisible();
+  await expect(panel.getByText(typo, { exact: true })).toHaveCount(0);
 
   // On a new device, a code sent to the corrected address lets her in, to her reply.
   const kimLaptop = await newGuest(browser);
@@ -516,7 +523,7 @@ test("turning invite-only on invites the guests who replied even when the invite
   const editor = host.page.url();
 
   // The host fills the invite list with one pasted list of 500.
-  await host.page.goto(`${editor}/invites`);
+  await host.page.goto(`${home(editor)}/invite`);
   const names = Array.from({ length: 500 }, (_, at) => `Guest ${String(at + 1).padStart(3, "0")}`);
   await host.page.getByLabel("Add several", { exact: true }).fill(names.join("\n"));
   await host.page.getByRole("button", { name: "Make these links" }).click();
@@ -530,9 +537,11 @@ test("turning invite-only on invites the guests who replied even when the invite
   await turnInviteOnlyOn(host.page);
 
   // Both are on the list, past the 500, as replied, and both are still in.
-  await expect(host.page.getByRole("button", { name: /^Delete the invite for / })).toHaveCount(502, { timeout: 15_000 });
-  await expect(inviteRow(host.page, "Ravi Kumar").getByText("Replied · Going", { exact: true })).toBeVisible();
-  await expect(inviteRow(host.page, "Sun Li").getByText("Replied · Going", { exact: true })).toBeVisible();
+  await expect(host.page.getByRole("link", { name: "See 500 yet to reply in People" })).toBeVisible({ timeout: 15_000 });
+  await goingWithInvite(host.page, "Ravi Kumar");
+  await expect(host.page.locator('[data-slot="person-invite"]')).toBeVisible();
+  await goingWithInvite(host.page, "Sun Li");
+  await expect(host.page.locator('[data-slot="person-invite"]')).toBeVisible();
   for (const guest of [page, sun]) {
     await guest.reload();
     await expectInWithReply(guest, SECRET.title);

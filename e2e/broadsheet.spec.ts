@@ -1,4 +1,4 @@
-import { chooseLayout, createDraft, createPublished, type DraftFields, openMore, pickDesign, publishInEditor, setGuestList } from "./events";
+import { openPerson, home, chooseLayout, createDraft, createPublished, type DraftFields, openMore, pickDesign, publishInEditor, setGuestList } from "./events";
 import { signUpVerified } from "./hosts";
 import { expect, test, type APIRequestContext, type Browser, type Page } from "./test";
 
@@ -93,7 +93,7 @@ test("a guest replies on the ballot: Going, two named plus-ones and the host's q
   await expect(page.getByText("Bringing Arjun and Mei.")).toBeVisible();
   await expect(page.getByText(EDIT_LINK)).toBeVisible();
   await expect(page.getByRole("button", { name: "Copy" })).toBeVisible();
-  await expect(page.getByRole("link", { name: "Add to calendar" })).toBeVisible();
+  await expect(page.getByText("Add to calendar", { exact: true })).toBeVisible();
   // The long edit link is cut short rather than making the page wider than the screen.
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
 
@@ -106,7 +106,7 @@ test("a guest replies on the ballot: Going, two named plus-ones and the host's q
   await expect(page.getByText("3 people expected")).toBeVisible();
 
   // The host reads the answers.
-  await host.page.goto(`${host.page.url()}/guests`);
+  await openPerson(host.page, "Priya Nair");
   await expect(host.page.getByText("Salad", { exact: true })).toBeVisible();
   await expect(host.page.getByText("Friday and Sunday")).toBeVisible();
 
@@ -190,7 +190,7 @@ test("the host's announcements and the comments show on the Broadsheet", async (
   const host = await createPublished(browser, request, "broadsheet-social", SIMPLE);
 
   await openMore(host.page);
-  await host.page.getByRole("link", { name: "Announcements" }).click();
+  await host.page.getByRole("link", { name: "Updates" }).click();
   await host.page.getByLabel("Message").fill("Doors open at 6.30.");
   await host.page.getByRole("button", { name: "Send", exact: true }).click();
   await expect(host.page.getByLabel("Message")).toHaveValue("", { timeout: 15_000 });

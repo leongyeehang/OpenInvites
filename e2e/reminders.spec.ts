@@ -19,7 +19,7 @@ const SINGAPORE = 8 * 60 * MINUTE;
 const startField = (start: Date) => new Date(start.getTime() + SINGAPORE).toISOString().slice(0, 16);
 
 const REMINDERS = "Remind guests by email (a week before to Maybe, the day before to Going)";
-const ASK_EMAIL_HINT = "Guests get email only if you ask for their email on the RSVP form.";
+const ASK_EMAIL_HINT = "Guests get none of these: they are not asked for an email.";
 
 async function publish(page: Page, fields: DraftFields) {
   const link = await createDraft(page, fields);
@@ -120,12 +120,13 @@ test("the guests who said Going are reminded the day before, and an event with r
   await expect(host.getByRole("textbox", { name: "Event title" })).toBeVisible({ timeout: 20_000 });
   const settings = await openSettings(host);
   await expect(settings.getByLabel(REMINDERS)).toBeChecked();
-  await expect(settings.getByText(ASK_EMAIL_HINT)).toBeVisible();
-  const email = settings.getByRole("group", { name: "Contact details" }).getByLabel("Email", { exact: true });
-  await email.selectOption("optional");
+  // A new event asks for one, so there is nothing to say until the host asks for none.
   await expect(settings.getByText(ASK_EMAIL_HINT)).toBeHidden();
+  const email = settings.getByLabel("Email", { exact: true });
   await email.selectOption("none");
-  await expect(settings.getByText(ASK_EMAIL_HINT)).toBeVisible();
+  await expect(settings.getByText(ASK_EMAIL_HINT)).toBeVisible({ timeout: 15_000 });
+  await email.selectOption("optional");
+  await expect(settings.getByText(ASK_EMAIL_HINT)).toBeHidden({ timeout: 15_000 });
 
   await context.close();
 });

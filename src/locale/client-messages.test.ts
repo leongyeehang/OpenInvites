@@ -147,14 +147,14 @@ describe("the messages each page sends to the browser", () => {
       "app/e/[slug]/thread-composer.tsx",
     ]);
     // The editor's design sheets read theirs, through the editor page.
-    expect(walk(join(APP, "(editor)/events/[id]/page.tsx")).used.get("Design")).toEqual(expect.arrayContaining(["editor/design-sheets.tsx"]));
+    expect(walk(join(APP, "(editor)/events/[id]/edit/page.tsx")).used.get("Design")).toEqual(expect.arrayContaining(["editor/design-sheets.tsx"]));
   });
 
   it("stops at a module of server actions", () => {
-    // The share page imports events/actions.ts, whose Duplicate imports the album vote's entry,
+    // The Settings page imports events/actions.ts, whose Duplicate imports the album vote's entry,
     // which carries the Voting block: none of that reaches the browser through an action.
-    expect(walk(join(APP, "(host)/events/[id]/share/page.tsx")).used.has("Voting.block")).toBe(false);
-    expect(walk(join(APP, "(editor)/events/[id]/page.tsx")).used.get("Voting.block")).toEqual(["voting/voting-block.tsx", "voting/fresh-count.tsx", "voting/reopen-voting.tsx"]);
+    expect(walk(join(APP, "(host)/events/[id]/settings/page.tsx")).used.has("Voting.block")).toBe(false);
+    expect(walk(join(APP, "(host)/events/[id]/album/page.tsx")).used.get("Voting.block")).toEqual(["voting/voting-block.tsx", "voting/fresh-count.tsx", "voting/reopen-voting.tsx"]);
   });
 
   it("follows a module's entry only to the files whose exports are imported", () => {

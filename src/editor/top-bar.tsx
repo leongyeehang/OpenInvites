@@ -1,14 +1,14 @@
 "use client";
 
-import { Download, Eye, MoreHorizontal, X } from "lucide-react";
+import { Eye, MoreHorizontal, X } from "lucide-react";
 import { useTranslations } from "next-intl";
 import Link from "next/link";
 import { useActionState, useEffect, useRef, useState } from "react";
 import { DangerZone } from "@/app/(host)/events/danger-zone";
 import { DuplicateButton } from "@/app/(host)/events/duplicate-button";
-import { Button } from "@/components/ui/button";
-import { publishAction, type PublishResult } from "@/events/editor-actions";
+import { setUpAction, type PublishResult } from "@/events/editor-actions";
 import { cn } from "@/lib/utils";
+import { eventPage } from "@/workspace/paths";
 import { TITLE_ID } from "./editable-title";
 import { EditorSheet } from "./sheet";
 import { useEditor } from "./status";
@@ -22,26 +22,21 @@ export type EditorMenu = {
   eventId: string;
   title: string;
   link: string;
-  // What the 0.4 manage page told the host about it: how often it was opened, the headcount
-  // against the capacity, and the day it will be deleted once marked for its age.
-  facts: string[];
   state: "draft" | "published" | "cancelled";
   // A co-host's editor says the event is theirs to co-host, as the 0.4 manage page did.
   coHost: boolean;
-  // What this host's role may do (hosts/role.ts): a co-host has no Hosts, Invites or Delete.
-  hosts: boolean;
-  invites: boolean;
-  wall: boolean;
+  // Whether there are guests to invite still: a published event that is not over.
+  inviting: boolean;
+  // What this host's role may do (hosts/role.ts): a co-host has no Delete.
   duplicate: boolean;
-  // Whether some guests are not shown the album, which a keepsake has all the same.
-  albumHidden: boolean;
   deletable: boolean;
   rsvps: number;
 };
 
-// The top of the editor (M4 spec, "The editor"): close, back to the dashboard; whether the event is
+// The top of the editor (M4 spec, "The editor"): close, back to the event, or to the dashboard from
+// a draft, whose front page this is; whether the event is
 // a draft or live and how the last save went; Preview, the page as a guest sees it; Publish, or
-// Share once it is live; and More, with everything the 0.4 manage page linked to.
+// Share once it is live; and More.
 export function EditorTopBar({ menu }: { menu: EditorMenu }) {
   const t = useTranslations("Editor");
   const { status, saves, error, retry, sheet, openSheet } = useEditor();
@@ -58,7 +53,7 @@ export function EditorTopBar({ menu }: { menu: EditorMenu }) {
   return (
     <>
       <header className="fixed inset-x-0 top-0 z-40 flex items-center gap-2 px-3 pt-[max(env(safe-area-inset-top),0.75rem)] pb-2">
-        <Link href="/dashboard" aria-label={t("close")} className={cn(PILL, "w-10 justify-center px-0")}>
+        <Link href={menu.state === "draft" ? "/dashboard" : eventPage(menu.eventId)} aria-label={t("close")} className={cn(PILL, "w-10 justify-center px-0")}>
           <X className="size-4.5" aria-hidden />
         </Link>
         {/* What it says may be long; the bar's buttons on the right are never pushed off a phone. */}
@@ -89,9 +84,11 @@ export function EditorTopBar({ menu }: { menu: EditorMenu }) {
         {menu.state === "draft" ? (
           <PublishButton eventId={menu.eventId} />
         ) : (
-          <Link href={`/events/${menu.eventId}/share`} className={cn(PILL, "border-transparent bg-primary text-primary-foreground hover:bg-primary/90")}>
-            {t("share")}
-          </Link>
+          menu.inviting && (
+            <Link href={eventPage(menu.eventId, "invite")} className={cn(PILL, "border-transparent bg-primary text-primary-foreground hover:bg-primary/90")}>
+              {t("share")}
+            </Link>
+          )
         )}
         <button
           type="button"
@@ -114,11 +111,12 @@ export function EditorTopBar({ menu }: { menu: EditorMenu }) {
 }
 
 // Publishing refuses without a title or a date, says which, and puts the focus on it: the title on
-// the invitation, or the date sheet. Published, the event's share page opens.
+// the invitation, or the date sheet. With both, the page that sets the event up opens, which publishes
+// it.
 function PublishButton({ eventId }: { eventId: string }) {
   const t = useTranslations("Editor");
   const { openSheet, status } = useEditor();
-  const [refusal, publish, pending] = useActionState<PublishResult>(() => publishAction(eventId), undefined);
+  const [refusal, publish, pending] = useActionState<PublishResult>(() => setUpAction(eventId), undefined);
   const shown = useRef<PublishResult>(undefined);
   // The refusal goes once the host starts putting right what it named: at their next save.
   const [dismissed, setDismissed] = useState<PublishResult>(undefined);
@@ -148,54 +146,38 @@ function PublishButton({ eventId }: { eventId: string }) {
   );
 }
 
-// More: where the 0.4 manage page's cards and links went (M4 spec, "Where it lives").
+// More: the event link, the way to the event's pages, a copy, and what a host cannot take back.
 function MoreSheet({ menu }: { menu: EditorMenu }) {
   const t = useTranslations("Editor");
   const manage = useTranslations("Events.manage");
+  const tabs = useTranslations("Workspace.tabs");
   const { sheet, openSheet } = useEditor();
-  const base = `/events/${menu.eventId}`;
-  const links: [string, string][] = [
-    [`${base}/guests`, manage("guests")],
-    [`${base}/share`, manage("share")],
-    ...(menu.hosts ? ([[`${base}/hosts`, manage("hosts")]] as [string, string][]) : []),
-    ...(menu.invites ? ([[`${base}/invites`, manage("invites")]] as [string, string][]) : []),
-    [`${base}/announcements`, manage("announcements")],
-    ...(menu.wall ? ([[`${base}/wall`, manage("wall")]] as [string, string][]) : []),
-  ];
+  const pages = menu.state === "draft" ? (["people", "settings"] as const) : (["people", "updates", "settings"] as const);
   return (
     <EditorSheet open={sheet === "more"} onOpenChange={(open) => openSheet(open ? "more" : null)} title={t("more")} tall>
       <div className="mb-4 flex flex-col gap-1">
         <p className="text-xs font-medium tracking-wider text-muted-foreground uppercase">{manage("link")}</p>
         <p className="font-mono text-sm break-all">{menu.link}</p>
-        {menu.facts.map((fact) => (
-          <p key={fact} className="text-sm text-muted-foreground">
-            {fact}
-          </p>
-        ))}
       </div>
       <nav aria-label={t("more")}>
         <ul className="-mx-2 flex flex-col">
-          {links.map(([href, label]) => (
-            <li key={href}>
-              <Link href={href} className="block rounded-xl px-3 py-3 text-sm font-medium hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring">
-                {label}
+          {menu.state !== "draft" && (
+            <li>
+              <Link href={eventPage(menu.eventId)} className="block rounded-xl px-3 py-3 text-sm font-medium hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring">
+                {tabs("overview")}
+              </Link>
+            </li>
+          )}
+          {pages.map((page) => (
+            <li key={page}>
+              <Link href={eventPage(menu.eventId, page)} className="block rounded-xl px-3 py-3 text-sm font-medium hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring">
+                {tabs(page)}
               </Link>
             </li>
           ))}
         </ul>
       </nav>
       <div className="mt-5 flex flex-col gap-4 border-t pt-5">
-        {menu.state !== "draft" && (
-          <div className="flex flex-col items-start gap-2">
-            <Button asChild variant="outline">
-              <a href={`/api/events/${menu.eventId}/keepsake.zip`} download>
-                <Download aria-hidden />
-                {manage("keepsake")}
-              </a>
-            </Button>
-            <p className="text-sm text-muted-foreground">{manage("keepsakeHint")}{menu.albumHidden && ` ${manage("keepsakeHidden")}`}</p>
-          </div>
-        )}
         {menu.duplicate && <DuplicateButton eventId={menu.eventId} label={manage("duplicate")} hint={manage("duplicateHint")} />}
         <DangerZone eventId={menu.eventId} title={menu.title} cancellable={menu.state === "published"} deletable={menu.deletable} rsvps={menu.rsvps} />
       </div>

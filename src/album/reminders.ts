@@ -124,7 +124,7 @@ export async function sendAlbumReminders(now: Date): Promise<void> {
 type Reminded = Pick<Event, "id" | "title" | "locale" | "albumReminderDays">;
 
 // One email to each host, owner and co-hosts, in the language the event was last saved in: what the
-// album holds, that nothing goes on its own, the manage page, and how to stop the reminders. Hosts'
+// album holds, that nothing goes on its own, the Overview, and how to stop the reminders. Hosts'
 // mail carries no stop link; the setting is the way.
 async function reminders(found: Reminded, album: AlbumTotals, db: Db): Promise<QueuedMail[]> {
   const t = await translatorFor(found.locale);

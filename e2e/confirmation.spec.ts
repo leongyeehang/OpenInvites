@@ -1,4 +1,4 @@
-import { createPublished, editSettings, setWhen } from "./events";
+import { openPerson, home, createPublished, editSettings, setWhen } from "./events";
 import { allMailTo, mailText, newHost } from "./hosts";
 import { closeReply, openMyReply, replyBar } from "./reply";
 import { expect, test, type APIRequestContext, type Page } from "./test";
@@ -99,8 +99,9 @@ test("a reply is saved whole when the host removes a question the guest is answe
   await closeReply(page);
   await page.reload();
   await expect(replyBar(page)).toContainText("You’re going");
-  await host.page.goto(`${new URL(host.page.url()).pathname}/guests`);
+  await host.page.goto(`${home(host.page)}/people`);
   await expect(host.page.getByText("Priya Nair")).toHaveCount(1);
+  await openPerson(host.page, "Priya Nair");
   await expect(host.page.getByText("Home", { exact: true })).toBeVisible();
   await expect(host.page.getByText("No peanuts")).toHaveCount(0);
   await host.context.close();

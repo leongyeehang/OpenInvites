@@ -44,7 +44,7 @@ export function retentionPlan(
   };
 }
 
-// The day a marked event will be deleted, as its manage page, the dashboard and the warning say:
+// The day a marked event will be deleted, as its Overview, the dashboard and the warning say:
 // the later of 30 days after the mark and the end plus the period. None before the mark, or while
 // the instance keeps events for ever.
 export function deletionDate(event: Omit<RetainedEvent, "id">, retentionDays: number | null, floorDays = WARNING_DAYS): Date | undefined {

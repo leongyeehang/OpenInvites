@@ -79,7 +79,7 @@ export async function notifyHostsOfVideo(photoId: string): Promise<void> {
 }
 
 // The site's operator cleared the album (M7 ticket 10): every host is told what went, with the
-// manage page, in the event's language. From a request; never throws, since the album is already
+// event's Overview, in the event's language. From a request; never throws, since the album is already
 // empty and the operator's page must say so.
 export async function notifyHostsOfClearedAlbum(found: Pick<Event, "id" | "title" | "locale">, went: AlbumTotals): Promise<void> {
   if (!isMailConfigured()) return;

@@ -1,6 +1,6 @@
 import sharp from "sharp";
 import { expectNoSeriousViolations } from "./axe";
-import { createDraft, editSettings, openSettings, publishInEditor, savedAfter } from "./events";
+import { createDraft, editAlbum, editSettings, home, openAlbum, publishInEditor, savedAfter } from "./events";
 import { dismissOperatorWelcome, MAILPIT, newHost, signUp, verifyEmail } from "./hosts";
 import { recreate, setupLink } from "./instances";
 import { tabUntil } from "./keys";
@@ -56,9 +56,9 @@ const notice = (page: Page) => page.locator('[data-slot="album-reminder"]');
 // host adds from the event page (the album is open, the event being past).
 async function oldEventWithPhoto(page: Page, title: string): Promise<{ manage: string; link: string }> {
   const link = await createDraft(page, { title, start: daysAgo(100) });
-  const manage = page.url();
+  const manage = home(page);
   await publishInEditor(page);
-  await editSettings(page, async (sheet) => {
+  await editAlbum(page, async (sheet) => {
     await sheet.getByLabel(REMIND).selectOption("90");
   });
   await page.goto(link);
@@ -96,7 +96,7 @@ test("the first host of each instance makes old events with a photo in the album
   ({ manage: picnic, link: picnicLink } = await oldEventWithPhoto(host, PICNIC));
   // A new event starts with the site's default, 60 days, and the choice is kept across other saves.
   await host.goto(party);
-  const sheet = await openSettings(host);
+  const sheet = await openAlbum(host);
   await expect(sheet.getByLabel(REMIND)).toHaveValue("90");
   await host.keyboard.press("Escape");
 
@@ -128,10 +128,10 @@ test("the first sweep after a restart reminds the hosts on the dashboard, the ma
   expect(text).toContain(party);
   expect(text).toContain("choose Never under “Remind me about the album”");
 
-  // The manage page carries the notice; the photo is still there.
+  // The Overview carries the notice; the photo is still there.
   await host.goto(party);
   await expect(notice(host).getByText(NOTICE)).toBeVisible();
-  await expectNoSeriousViolations(host, "the manage page, the album reminder");
+  await expectNoSeriousViolations(host, "the Overview, the album reminder");
 
   // In Traditional Chinese, as the host's browser asks for it.
   const zh = await (await browser.newContext({ locale: "zh-TW", storageState: await host.context().storageState() })).newPage();
@@ -151,21 +151,21 @@ test("Keep it, by keyboard, takes the reminder down and sets it to Never, which 
   await expect(notice(host)).toBeHidden();
   await host.reload();
   await expect(notice(host)).toBeHidden();
-  const sheet = await openSettings(host);
+  const sheet = await openAlbum(host);
   const select = sheet.getByLabel(REMIND);
   await expect(select).toHaveValue("never");
-  // The select answers the arrow keys, each choice saved through the editor's save status.
+  // The select answers the arrow keys, each choice saved with the status beside it.
   await select.focus();
   await host.keyboard.press("ArrowUp");
   await expect(select).toHaveValue("365");
   await savedAfter(host, () => host.keyboard.press("ArrowDown"));
   await expect(select).toHaveValue("never");
   await host.keyboard.press("Escape");
-  // Review Focus 8: the sheet's form posts every field on every change, and not this one.
+  // Review Focus 8: a change to the event's Settings leaves this one as it is.
   await editSettings(host, async (sheet) => {
     await sheet.getByLabel("Plus-ones per guest").selectOption("2");
   });
-  const again = await openSettings(host);
+  const again = await openAlbum(host);
   await expect(again.getByLabel(REMIND)).toHaveValue("never");
   await host.keyboard.press("Escape");
   await host.goto("/dashboard");
@@ -188,7 +188,7 @@ test("Empty the album from the reminder, by keyboard, names what goes, and the a
   await expect(host.getByRole("heading", { name: HEADING })).toHaveCount(0);
   // Emptied, there is nothing to empty from the settings either.
   await host.goto(picnic);
-  const sheet = await openSettings(host);
+  const sheet = await openAlbum(host);
   await expect(sheet.getByRole("button", { name: "Empty the album" })).toHaveCount(0);
   await host.keyboard.press("Escape");
 });

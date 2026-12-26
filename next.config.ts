@@ -11,6 +11,20 @@ const nextConfig: NextConfig = {
   serverExternalPackages: ["postgres", "satori"],
   // The preview card's faces, which it reads from disk as it draws a card (sharing/card-fonts.ts).
   outputFileTracingIncludes: { "/e/\\[slug\\]/preview.png": ["./src/sharing/fonts/*"] },
+  // Where an event's management pages were before they became its tabs (event workspace spec, "The
+  // pages"). Hosts have these in emails and bookmarks, so they lead on for good, with whatever they
+  // asked for: a query is carried over by itself.
+  async redirects() {
+    const moved = (from: string, to: string, has?: { type: "query"; key: string; value?: string }[]) => ({ source: `/events/:id${from}`, destination: `/events/:id${to}`, permanent: true, ...(has ? { has } : {}) });
+    return [
+      moved("/guests", "/people"),
+      moved("/invites", "/invite", [{ type: "query", key: "from" }]),
+      moved("/invites", "/people?show=noReply"),
+      moved("/announcements", "/updates"),
+      moved("/share", "/invite"),
+      moved("", "/settings", [{ type: "query", key: "sheet", value: "settings" }]),
+    ];
+  },
   async headers() {
     // The title fonts and the gallery posters in public/ are named after their content
     // (src/themes/public-files.test.ts), so what is behind such a name never changes and a browser

@@ -112,7 +112,8 @@ arrangement: the Letter (`letters_enabled`), Who's coming (`guest_list_visibilit
 "Only the hosts"), the Comments (`comments_enabled`) and the Album (`album_enabled`). Actions read
 these columns to refuse a comment, an upload or a guest list nobody may see, and they are read
 everywhere else too (the guest list, mail, the album's routes). Keeping each in one place means
-one truth: Arrange writes the column in the same transaction as the arrangement (`switchesAfter`),
+one truth: Arrange and the event's Settings, which also offers who sees the list and the comments,
+write the column in the same transaction as the arrangement (`switchesAfter`),
 and the server never has to read the arrangement to decide whether to accept a post. A section
 that only changes what is drawn (the Schedule, the Announcements, the Countdown, a Note, Links)
 keeps its switch in the arrangement. Where the site has a feature off (`REGISTRY[kind].feature`),

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "./test";
-import { createPublished, editSettings } from "./events";
+import { openPerson, createPublished, editSettings } from "./events";
 import { openMyReply } from "./reply";
 
 // The guest drives the test's own page; the host watches from a context of their own.
@@ -43,7 +43,7 @@ test("a guest answers the host's questions, and only the host reads them", async
   const guestPage = await page.content();
   expect(guestPage).not.toContain("No nuts");
 
-  await host.page.goto(`${host.page.url()}/guests`);
+  await openPerson(host.page, "Priya Nair");
   await expect(host.page.getByText("Soup")).toBeVisible();
   await expect(host.page.getByText("No nuts")).toBeVisible();
 
@@ -161,14 +161,13 @@ test("removing a question that guests have answered says what it costs", async (
 
   await host.page.reload();
   await editSettings(host.page, async () => {
-    await host.page.getByRole("button", { name: "Remove question" }).click();
+    await host.page.getByRole("button", { name: "Remove question" }).first().click();
     await expect(host.page.getByText("Remove “Any dietary needs?”?")).toBeVisible();
     await expect(host.page.getByText("One guest has answered it, and that answer goes too.")).toBeVisible();
     await host.page.getByRole("button", { name: "Remove question" }).last().click();
   });
 
-  await host.page.goto(`${host.page.url()}/guests`);
-  await expect(host.page.getByText("Priya Nair")).toBeVisible();
+  await openPerson(host.page, "Priya Nair");
   await expect(host.page.getByText("No nuts")).toHaveCount(0);
 
   await host.context.close();
@@ -188,7 +187,7 @@ test("a host can add a question while creating the event", async ({ page, reques
   await page.getByRole("button", { name: "Send RSVP" }).click();
   await expect(page.getByText("You’re going!")).toBeVisible();
 
-  await host.page.goto(`${host.page.url()}/guests`);
+  await openPerson(host.page, "Priya Nair");
   await expect(host.page.getByText("Staying over?")).toBeVisible();
   await expect(host.page.getByText("yes", { exact: true })).toBeVisible();
 
@@ -219,7 +218,7 @@ test("a required multiple-choice question wants one pick, and two picks read joi
   await page.getByRole("button", { name: "Send RSVP" }).click();
   await expect(page.getByText("You’re going!")).toBeVisible();
 
-  await host.page.goto(`${host.page.url()}/guests`);
+  await openPerson(host.page, "Priya Nair");
   await expect(host.page.getByText("Keynote and Panel")).toBeVisible();
 
   await host.context.close();
@@ -256,7 +255,7 @@ test("when the host removes an option, a guest's other pick is kept and their ne
   await page.getByRole("button", { name: "Send RSVP" }).click();
   await expect(page.getByText("You’re going!")).toBeVisible();
 
-  await host.page.goto(`${host.page.url()}/guests`);
+  await openPerson(host.page, "Priya Nair");
   await expect(host.page.getByText("Keynote", { exact: true })).toBeVisible();
 
   await host.context.close();

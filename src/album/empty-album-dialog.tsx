@@ -17,8 +17,8 @@ import { formatSize } from "@/lib/sizes";
 import type { AlbumTotals } from "./album";
 import { emptyAlbumAction } from "./host-actions";
 
-// Emptying the album (M7 ticket 09): one confirmed step that names what goes, from the Settings
-// sheet, the manage page's reminder and the dashboard's. The dialog closes once the album is empty.
+// Emptying the album (M7 ticket 09): one confirmed step that names what goes, from the
+// Album page, the Overview's reminder and the dashboard's. The dialog closes once the album is empty.
 export function EmptyAlbumDialog({ eventId, album, trigger }: { eventId: string; album: AlbumTotals; trigger?: ReactNode }) {
   const t = useTranslations("Events.album");
   const locale = useLocale();
