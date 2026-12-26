@@ -5,11 +5,13 @@ import { refresh, revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { after } from "next/server";
 import { requireHost } from "@/auth/session";
+import type { Db } from "@/db/client";
 import { hostNeedsVerification } from "@/auth/verification";
 import { featureOn, siteFeatures } from "@/features";
 import { can } from "@/hosts/role";
 import type { FormState } from "@/lib/form-state";
-import { queueGuestMail } from "@/mail/queue-guest-mail";
+import { guestMails } from "@/mail/guest-mail";
+import { queueMail } from "@/mail/outbox";
 import { instanceLimits } from "@/instance/repository";
 import { kickMailWorker } from "@/mail/worker";
 import { parseOptions, pollState, whenOf, type OptionInput } from "@/polls/poll";
@@ -67,6 +69,7 @@ export async function newEventAction(_: FormState, formData: FormData): Promise<
     verifyEmail: false,
     notifyOnRsvp: true,
     remindersEnabled: true,
+    followUpEnabled: true,
     notifyOnComment: true,
     albumVisibility: "replied",
     albumApprovalRequired: false,
@@ -97,8 +100,8 @@ async function editable(id: string) {
 // change queued mail (a capacity raised, approval turned off). Invite-only turned on or off also
 // refreshes the invite list, which it may have added to and whose rows it changes, and the guest
 // list (M6 ticket 08).
-async function save(hostId: string, event: Event, changes: Partial<EventChanges>): Promise<SaveResult> {
-  const saved = await updateEvent(hostId, event.id, { ...changes, locale: await getLocale() });
+async function save(hostId: string, event: Event, changes: Partial<EventChanges>, alongside?: (tx: Db) => Promise<void>): Promise<SaveResult> {
+  const saved = await updateEvent(hostId, event.id, { ...changes, locale: await getLocale() }, alongside);
   if (!saved) return { saved: false, error: (await getTranslations("Events"))("errors.notFound") };
   if (saved.mailed) after(kickMailWorker);
   for (const path of eventPaths(saved.updated)) revalidatePath(path);
@@ -182,19 +185,17 @@ export async function pickDateAction(id: string, optionId: string): Promise<Save
   if (!option || pollState(event) !== "open") return { saved: false, error: t("errors.pollNotNow") };
   const when = parseWhen(whenOf(option, event.timeZone));
   if (!when.ok) return { saved: false, error: t(`errors.${when.error}`) };
-  const voters = await pickDate(event.id, when.when);
-  if (!voters) return { saved: false, error: t("errors.pollNotNow") };
   const time = { ...when.when, timeZone: event.timeZone };
   const url = eventUrl(event);
-  await queueGuestMail(
-    event,
-    voters,
-    (voter, mail) => ({
+  const picked = await pickDate(event.id, when.when, async (voters, tx) => {
+    const mails = await guestMails(event, voters, (voter, mail) => ({
       subject: mail("Mail.dateSet.subject", { title: event.title }),
       body: mail("Mail.dateSet.body", { name: voter.name, title: event.title, when: formatWhen(time, voter.locale), url }),
-    }),
-    "the date picked for",
-  );
+    }), "dateSet");
+    await queueMail(mails, tx);
+  });
+  if (!picked) return { saved: false, error: t("errors.pollNotNow") };
+  after(kickMailWorker);
   for (const path of eventPaths(event)) revalidatePath(path);
   revalidatePath(`/events/${event.id}`);
   return { saved: true };
@@ -247,6 +248,7 @@ export async function saveSettingsAction(id: string, formData: FormData): Promis
     verifyEmail: formData.get("verifyEmail") === "on",
     notifyOnRsvp: formData.get("notifyOnRsvp") === "on",
     remindersEnabled: formData.get("remindersEnabled") === "on",
+    followUpEnabled: formData.get("followUpEnabled") === "on",
     notifyOnComment: formData.get("notifyOnComment") === "on",
     albumVisibility: text("albumVisibility"),
     albumApprovalRequired: formData.get("albumApprovalRequired") === "on",
@@ -275,9 +277,7 @@ export async function saveSettingsAction(id: string, formData: FormData): Promis
   }
   const questions = parseQuestions(posted);
   if (!questions.ok) return { saved: false, error: t(`errors.${questions.error}`), field: "questions" };
-  const saved = await save(found.host.id, found.event, settings.settings);
-  if (saved.saved) await saveQuestions(found.event.id, questions.questions);
-  return saved;
+  return save(found.host.id, found.event, settings.settings, (tx) => saveQuestions(found.event.id, questions.questions, tx));
 }
 
 // One change from the Arrange sheet (M8 ticket 25): a section moved, switched, or (later tickets)

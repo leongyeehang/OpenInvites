@@ -1,6 +1,6 @@
 import { and, asc, desc, eq, inArray, or, sql, type SQL } from "drizzle-orm";
 import { cache } from "react";
-import { getDb } from "@/db/client";
+import { getDb, type Db } from "@/db/client";
 import { event, photo, retiredSlug, upload, user } from "@/db/schema";
 import { hostedBy } from "@/hosts/repository";
 import { roleOf, type Role } from "@/hosts/role";
@@ -17,6 +17,9 @@ import { removeRenditions } from "@/uploads/files";
 import type { EventInput } from "./form";
 import { SLUG_TAKEN, withFreshSlug } from "./slug";
 import { eventEnd, isDated, type MaybeDated } from "./time";
+import { plansAfter } from "./told-plan";
+import { dropMovedMail } from "@/mail/moot";
+import { followUpTime, remindersToRepeat } from "@/reminders/due";
 
 export type Event = typeof event.$inferSelect;
 export type EventState = Event["state"];
@@ -103,9 +106,17 @@ export async function recordView(id: string): Promise<void> {
 // tells nobody (M6 spec, "The album: who sees it, and approval"); invite-only turned on gives every
 // reply without an invite one, and turning it off deletes none (M6 spec, "Turning it on and off").
 // Dates that move the event's end take off its retention mark (spec, "Retention"): the next sweep
-// marks it again, and warns its hosts afresh, if it is still old enough. `mailed` says whether a
-// promoted or approved guest was queued an email.
-export async function updateEvent(hostId: string, id: string, input: Partial<EventChanges>): Promise<{ updated: Event; mailed: boolean } | undefined> {
+// marks it again, and warns its hosts afresh, if it is still old enough. A new start takes off the
+// marks of the reminders that are ahead again (reminders/due.ts), and a new time or place is kept as
+// something the guests have yet to be told (told-plan.ts). `mailed` says whether a promoted or
+// approved guest was queued an email. `alongside` writes what the host saved with it, in the same
+// transaction: all of a save is kept, or none.
+export async function updateEvent(
+  hostId: string,
+  id: string,
+  input: Partial<EventChanges>,
+  alongside?: (tx: Db) => Promise<void>,
+): Promise<{ updated: Event; mailed: boolean } | undefined> {
   const now = new Date();
   return getDb().transaction(async (tx) => {
     const [before] = await tx
@@ -119,6 +130,9 @@ export async function updateEvent(hostId: string, id: string, input: Partial<Eve
         allDay: event.allDay,
         timeZone: event.timeZone,
         albumReminderDays: event.albumReminderDays,
+        state: event.state,
+        location: event.location,
+        earlierPlans: event.earlierPlans,
       })
       .from(event)
       .where(and(eq(event.id, id), hostedBy(hostId)))
@@ -129,9 +143,19 @@ export async function updateEvent(hostId: string, id: string, input: Partial<Eve
     // A redate that puts the album's reminder day ahead again takes its mark off, so the hosts are
     // reminded on the new day (M7 ticket 09, plan ruling 8).
     const remindAgain = redated && (albumReminderDue(after)?.getTime() ?? 0) > now.getTime();
+    const moved = isDated(after) && after.startsAt.getTime() !== before.startsAt?.getTime();
+    const earlierPlans = plansAfter(before.earlierPlans, before, after, now);
     const [updated] = await tx
       .update(event)
-      .set({ ...input, updatedAt: now, ...(redated ? { retentionWarnedAt: null } : {}), ...(remindAgain ? { albumRemindedAt: null } : {}) })
+      .set({
+        ...input,
+        updatedAt: now,
+        earlierPlans,
+        ...(redated ? { retentionWarnedAt: null } : {}),
+        ...(remindAgain ? { albumRemindedAt: null } : {}),
+        ...(moved ? remindersToRepeat(after, now) : {}),
+        ...(redated && followUpTime(after) > now ? { followUpSentAt: null } : {}),
+      })
       .where(eq(event.id, id))
       .returning();
     const promotionMailed = updated.capacity === before.capacity ? false : (await promoteWaitlist(updated, tx, now)).mailed;
@@ -140,6 +164,9 @@ export async function updateEvent(hostId: string, id: string, input: Partial<Eve
     // Turning invite-only on invites everyone who already replied, so nobody is locked out; turning
     // it off deletes nothing (M6 ticket 08).
     if (!before.inviteOnly && updated.inviteOnly) await inviteRepliedGuests(updated.id, tx, now);
+    // A plan was replaced: what was written about it and has not gone yet does not go.
+    if (earlierPlans && earlierPlans !== before.earlierPlans) await dropMovedMail(id, tx);
+    await alongside?.(tx);
     return { updated: withTheme(updated), mailed: promotionMailed || approvalMailed };
   });
 }
@@ -312,14 +339,20 @@ export async function findRetiredSlug(slug: string): Promise<{ eventDeleted: boo
 
 // Calling it off: the page stays up with its notice and takes no more answers (spec, story 28).
 // Only a published event is called off, and only the call that does it gets the event back, so
-// its guests are told once (rsvps/notify-cancellation.ts), however often the host presses.
-export async function cancelEvent(hostId: string, id: string): Promise<Event | undefined> {
-  const [cancelled] = await getDb()
-    .update(event)
-    .set({ state: "cancelled", updatedAt: new Date() })
-    .where(and(eq(event.id, id), hostedBy(hostId), eq(event.state, "published")))
-    .returning();
-  return cancelled && withTheme(cancelled);
+// its guests are told once (rsvps/notify-cancellation.ts), however often the host presses. `tell`
+// queues that mail in the same transaction, so an event is never cancelled with its guests untold.
+export async function cancelEvent(hostId: string, id: string, tell: (cancelled: Event, tx: Db) => Promise<void>): Promise<Event | undefined> {
+  return getDb().transaction(async (tx) => {
+    const [row] = await tx
+      .update(event)
+      .set({ state: "cancelled", earlierPlans: null, updatedAt: new Date() })
+      .where(and(eq(event.id, id), hostedBy(hostId), eq(event.state, "published")))
+      .returning();
+    if (!row) return undefined;
+    const cancelled = withTheme(row);
+    await tell(cancelled, tx);
+    return cancelled;
+  });
 }
 
 // Leaves no trace but its links, kept retired: the event's RSVPs, their answers, its questions, its

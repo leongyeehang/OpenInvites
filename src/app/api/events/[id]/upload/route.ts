@@ -1,11 +1,11 @@
 import { getSession } from "@/auth/session";
 import { findHostEvent } from "@/events/repository";
 import { can } from "@/hosts/role";
-import { storageRoom } from "@/album/album";
 import { baseUrl } from "@/instance/env";
 import { instanceLimits } from "@/instance/repository";
 import { MEGABYTE } from "@/lib/sizes";
 import { isUuid } from "@/lib/uuid";
+import { storageRoom } from "@/storage/room";
 import { freeDiskBytes, siteBytes } from "@/storage/usage";
 import { consume, retryAfter } from "@/rate-limit/rate-limit";
 import { parseEmojiChoice } from "@/uploads/emoji";

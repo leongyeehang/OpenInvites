@@ -6,11 +6,12 @@ import { Button } from "@/components/ui/button";
 import { formatSize } from "@/lib/sizes";
 import { cn } from "@/lib/utils";
 import type { AlbumTotals } from "./album";
+import { AlbumDownload } from "./album-download";
 import { EmptyAlbumDialog } from "./empty-album-dialog";
 import { keepAlbumAction } from "./host-actions";
 
 // The reminder as the hosts meet it (M7 ticket 09): on the manage page, among its notices, and on
-// the dashboard, one per reminded event: what the album holds, Empty the album (confirmed) and
+// the dashboard, one per reminded event: what the album holds, Download the album, Empty the album (confirmed) and
 // Keep it, which answers the reminder by choosing never.
 export function AlbumReminderNotice({ eventId, album, title, className }: { eventId: string; album: AlbumTotals; title?: string; className?: string }) {
   const t = useTranslations("Events.album");
@@ -21,6 +22,7 @@ export function AlbumReminderNotice({ eventId, album, title, className }: { even
       {title && <p className="font-medium">{title}</p>}
       <p>{t("noticeText", { photos: album.photos, videos: album.videos, size: formatSize(album.bytes, locale) })}</p>
       <div className="flex flex-wrap gap-2">
+        <AlbumDownload eventId={eventId} size="sm" />
         <EmptyAlbumDialog
           eventId={eventId}
           album={album}

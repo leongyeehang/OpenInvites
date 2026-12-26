@@ -1,4 +1,4 @@
-import { DEFAULT_RETENTION_DAYS, RETENTION_MAX_DAYS, RETENTION_MIN_DAYS } from "../retention/plan";
+import { RETENTION_MAX_DAYS, RETENTION_MIN_DAYS } from "../retention/plan";
 
 // The limits the operator sets on the instance settings page (spec, "Operator limits"): how many
 // events a host may own, how many replies and how many photos and videos an event may take, how
@@ -25,7 +25,7 @@ export const DEFAULT_LIMITS: Limits = {
   maxEventsPerHost: 50,
   maxRsvpsPerEvent: 500,
   maxPhotosPerEvent: 300,
-  retentionDays: DEFAULT_RETENTION_DAYS,
+  retentionDays: null,
   maxPhotoMb: 40,
   maxVideoMb: 750,
   maxVideoMinutes: 15,

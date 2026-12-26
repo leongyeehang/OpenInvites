@@ -2,9 +2,9 @@ import type { Rule } from "./window";
 
 // What the rate limits protect (spec, "Operator configuration"): every request under an event
 // link, RSVPs, uploads, signing up, signing in (and anything else that checks a password),
-// resetting a password, every request that sends someone an email, comments, reports, and votes in
-// an album (M8 ticket 12).
-export type LimitName = "eventPage" | "rsvp" | "upload" | "signUp" | "signIn" | "passwordReset" | "mail" | "comment" | "report" | "vote";
+// resetting a password, every request that sends someone an email, the email confirming a reply,
+// comments, reports, and votes in an album (M8 ticket 12).
+export type LimitName = "eventPage" | "rsvp" | "upload" | "signUp" | "signIn" | "passwordReset" | "mail" | "confirmation" | "comment" | "report" | "vote";
 
 export type RateLimitConfig = { trustedProxyHops: number; rules: Record<LimitName, Rule> };
 
@@ -26,6 +26,10 @@ const LIMITS: Record<LimitName, { variable: string; default: Rule }> = {
   // Mail goes to whatever address a request names, so this is what keeps the instance from
   // flooding someone else's inbox.
   mail: { variable: "RATE_LIMIT_MAIL", default: { limit: 10, windowMs: HOUR } },
+  // The email that confirms a guest's reply, counted apart from the rest of the mail, so that a room
+  // of guests replying over one Wi-Fi does not use up their host's: past it a reply is saved all
+  // the same, and only goes unconfirmed.
+  confirmation: { variable: "RATE_LIMIT_CONFIRMATION", default: { limit: 60, windowMs: HOUR } },
   // Posting and deleting comments, so that an event page cannot be spammed (spec, "Comments").
   comment: { variable: "RATE_LIMIT_COMMENT", default: { limit: 30, windowMs: 10 * MINUTE } },
   // Sending a report about an event page, which emails the operator (spec, "Report an event").

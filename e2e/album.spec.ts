@@ -68,7 +68,7 @@ test("a guest adds photos after the start, another sees them in the viewer, each
   const viewer = mei.getByRole("dialog", { name: "Photo 1 of 2" });
   await expect(viewer).toBeVisible();
   await expect(viewer).toContainText("Added by Priya Nair");
-  await expect(viewer.getByRole("link", { name: "Download" })).toHaveAttribute("href", /\/uploads\/[0-9a-f-]{36}\/photo\.webp$/);
+  await expect(viewer.getByRole("link", { name: "Download" })).toHaveAttribute("href", /\/uploads\/[0-9a-f-]{36}\/photo-full\.jpg$/);
   await expect(viewer.getByRole("button", { name: "Delete" })).toHaveCount(0);
   await expectNoSeriousViolations(mei, "the photo viewer");
   await mei.keyboard.press("ArrowRight");
@@ -85,7 +85,7 @@ test("a guest adds photos after the start, another sees them in the viewer, each
   await priya.getByRole("alertdialog").getByRole("button", { name: "Delete it" }).click();
   await expect(thumbnails).toHaveCount(1, { timeout: 15_000 });
   await expect(priya.getByRole("heading", { name: "Photos" })).toBeFocused();
-  expect((await request.get(firstThumb!)).status()).toBe(404);
+  expect((await mei.request.get(firstThumb!)).status()).toBe(404);
 
   // The host deletes the other.
   await host.page.goto(host.link);
@@ -94,19 +94,19 @@ test("a guest adds photos after the start, another sees them in the viewer, each
   await host.page.getByRole("dialog", { name: "Photo 1 of 1" }).getByRole("button", { name: "Delete" }).click();
   await host.page.getByRole("alertdialog").getByRole("button", { name: "Delete it" }).click();
   await expect(album(host.page)).toContainText("No photos yet. Add the first.", { timeout: 15_000 });
-  expect((await request.get(remaining!)).status()).toBe(404);
+  expect((await host.page.request.get(remaining!)).status()).toBe(404);
 
   // A photo the host adds goes with the event.
   await album(host.page).getByLabel(/^Add photos/).setInputFiles([await photo("toast.jpg", "#e0b040")]);
   await expect(album(host.page).getByRole("button", { name: /^Photo 1 by / })).toBeVisible({ timeout: 20_000 });
   const toast = await album(host.page).getByRole("img").first().getAttribute("src");
-  expect((await request.get(toast!)).status()).toBe(200);
+  expect((await host.page.request.get(toast!)).status()).toBe(200);
   await host.page.goto(editor);
   await openMore(host.page);
   await host.page.getByRole("button", { name: "Delete event" }).click();
   await host.page.getByRole("button", { name: "Delete it" }).click();
   await expect(host.page).toHaveURL(/\/dashboard$/);
-  expect((await request.get(toast!)).status()).toBe(404);
+  expect((await host.page.request.get(toast!)).status()).toBe(404);
 
   await Promise.all([host.context.close(), priya.context().close(), mei.context().close(), visitor.context().close()]);
 });

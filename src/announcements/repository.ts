@@ -1,5 +1,5 @@
 import { and, count, desc, eq } from "drizzle-orm";
-import { getDb } from "@/db/client";
+import { getDb, type Db } from "@/db/client";
 import { announcement, event } from "@/db/schema";
 import { roomForAnother, type AnnouncementInput } from "./announcement";
 
@@ -16,8 +16,9 @@ export async function listAnnouncements(eventId: string): Promise<Announcement[]
 
 // Posts one announcement, unless the event already has as many as it can carry; then nothing is
 // written and the answer is null. The event's row is locked while its announcements are counted,
-// so two posts at once cannot both take the last place.
-export async function createAnnouncement(eventId: string, input: AnnouncementInput): Promise<Announcement | null> {
+// so two posts at once cannot both take the last place. `tell` queues its email in the same
+// transaction, so one that says it was emailed was.
+export async function createAnnouncement(eventId: string, input: AnnouncementInput, tell: (posted: Announcement, tx: Db) => Promise<void>): Promise<Announcement | null> {
   return getDb().transaction(async (tx) => {
     await tx.select({ id: event.id }).from(event).where(eq(event.id, eventId)).for("no key update");
     const [{ posted }] = await tx.select({ posted: count() }).from(announcement).where(eq(announcement.eventId, eventId));
@@ -26,6 +27,7 @@ export async function createAnnouncement(eventId: string, input: AnnouncementInp
       .insert(announcement)
       .values({ eventId, ...input })
       .returning();
+    await tell(created, tx);
     return created;
   });
 }

@@ -21,6 +21,6 @@ describe("measureUnsized", () => {
       return { size: 1 };
     };
     await measureUnsized([{ id: "p", kind: "photo" }, { id: "u", kind: "picture" }], stat);
-    expect(asked.sort()).toEqual(["p-photo-thumb.webp", "p-photo.webp", "u-background-portrait.webp", "u-background.webp", "u-card.jpg", "u-poster-720.webp", "u-poster-copy.webp", "u-poster.webp"]);
+    expect(asked.sort()).toEqual(["p-motion-sent", "p-motion.mp4", "p-photo-full.jpg", "p-photo-thumb.webp", "p-photo.webp", "u-background-portrait.webp", "u-background.webp", "u-card.jpg", "u-poster-720.webp", "u-poster-copy.webp", "u-poster.webp"]);
   });
 });

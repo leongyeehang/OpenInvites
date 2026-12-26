@@ -3,11 +3,13 @@
 import { getLocale, getTranslations } from "next-intl/server";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { after } from "next/server";
 import { requireHost } from "@/auth/session";
 import { can } from "@/hosts/role";
 import type { FormState } from "@/lib/form-state";
+import { kickMailWorker } from "@/mail/worker";
 import { listQuestions, saveQuestions } from "@/questions/repository";
-import { notifyGuestsOfCancellation } from "@/rsvps/notify-cancellation";
+import { queueCancellationMail } from "@/rsvps/notify-cancellation";
 import { copyPicture } from "@/uploads/copy";
 import { findEventUpload } from "@/uploads/repository";
 import { copyAwards } from "@/voting";
@@ -19,8 +21,8 @@ import { eventPaths, isCustomSlug, normaliseCustomSlug } from "./slug";
 export async function cancelEventAction(id: string): Promise<void> {
   const host = await requireHost();
   const event = await findHostEvent(host.id, id);
-  const cancelled = event && can(event.role, "cancel") ? await cancelEvent(host.id, id) : undefined;
-  if (cancelled) await notifyGuestsOfCancellation(cancelled);
+  const cancelled = event && can(event.role, "cancel") ? await cancelEvent(host.id, id, queueCancellationMail) : undefined;
+  if (cancelled) after(kickMailWorker);
   revalidatePath(`/events/${id}`);
   redirect(`/events/${id}`);
 }

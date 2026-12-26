@@ -60,7 +60,8 @@ async function finish(api: Api, id: string) {
   return { status: response.status(), body: (await response.json().catch(() => ({}))) as { ok?: boolean; item?: { id: string; kind: string; state: string }; problem?: string } };
 }
 
-// A file the route serves once processing stored it; processing waits for the queue's turn.
+// A file the route serves, to the guest whose it is (ADR-0009), once processing stored it; processing
+// waits for the queue's turn.
 async function servedWithin(request: APIRequestContext, url: string, ms: number): Promise<Buffer> {
   await expect.poll(async () => (await request.get(url)).status(), { timeout: ms, intervals: [2000], message: `${url} served` }).toBe(200);
   return (await request.get(url)).body();
@@ -87,14 +88,14 @@ test("an H.264 clip goes up in parts, is finished, processed, and served at orig
   expect(parts).toBeGreaterThan(3);
   expect(item).toMatchObject({ kind: "video", state: "processing" });
   const files = `${api.origin}/uploads/${item.id}`;
-  const original = await servedWithin(request, `${files}/video.mp4`, 90_000);
+  const original = await servedWithin(api.request, `${files}/video.mp4`, 90_000);
   expect(original.length).toBeGreaterThan(100_000);
-  expect((await request.get(`${files}/video-poster.webp`)).status()).toBe(200);
-  expect((await request.get(`${files}/video-thumb.webp`)).status()).toBe(200);
+  expect((await api.request.get(`${files}/video-poster.webp`)).status()).toBe(200);
+  expect((await api.request.get(`${files}/video-thumb.webp`)).status()).toBe(200);
   // The clip as sent is never served, and an H.264 clip at 640x480 needs no lighter copy.
-  expect((await request.get(`${files}/video-sent`)).status()).toBe(404);
-  expect((await request.get(`${files}/video-1080p.mp4`)).status()).toBe(404);
-  expect((await request.get(`${files}/video-720p.mp4`)).status()).toBe(404);
+  expect((await api.request.get(`${files}/video-sent`)).status()).toBe(404);
+  expect((await api.request.get(`${files}/video-1080p.mp4`)).status()).toBe(404);
+  expect((await api.request.get(`${files}/video-720p.mp4`)).status()).toBe(404);
   await Promise.all([host.context.close(), priya.context().close()]);
 });
 
@@ -106,16 +107,16 @@ test("an HEVC clip held portrait gets a lighter copy, an upright poster, and los
   expect(HEVC.includes("+35.6895+139.6917")).toBe(true);
   const { item } = await uploadWhole(api, "clip-hevc.mov", "video/quicktime", HEVC);
   const files = `${api.origin}/uploads/${item.id}`;
-  const copy = await servedWithin(request, `${files}/video-1080p.mp4`, 120_000);
+  const copy = await servedWithin(api.request, `${files}/video-1080p.mp4`, 120_000);
   expect(copy.length).toBeGreaterThan(10_000);
-  const original = await servedWithin(request, `${files}/video.mp4`, 30_000);
+  const original = await servedWithin(api.request, `${files}/video.mp4`, 30_000);
   // M8 ticket 03: a 720p copy of a 640x480 clip would be 480 on its short side, as the 1080p one is.
-  expect((await request.get(`${files}/video-720p.mp4`)).status()).toBe(404);
+  expect((await api.request.get(`${files}/video-720p.mp4`)).status()).toBe(404);
   expect(original.includes("+35.6895+139.6917")).toBe(false);
   expect(original.includes("6895")).toBe(false);
   // The poster is made from the stored original, so it is stored after it: waited for, not read
   // at once (M8 ticket 09, a flake of the media pass).
-  const poster = await sharp(await servedWithin(request, `${files}/video-poster.webp`, 30_000)).metadata();
+  const poster = await sharp(await servedWithin(api.request, `${files}/video-poster.webp`, 30_000)).metadata();
   expect(poster.height!).toBeGreaterThan(poster.width!);
   await Promise.all([host.context.close(), priya.context().close()]);
 });
@@ -150,13 +151,13 @@ test("a video's copies, its original and a live photo's motion keep no tag of th
   const clip = await uploadWhole(api, "clip-hevc-tagged.mov", "video/quicktime", HEVC_TAGGED, 2000);
   const files = `${api.origin}/uploads/${clip.item.id}`;
   // The 1080p copy is made from the clip as sent, the 720p one after it from the stored original.
-  expectNoPhoneTags(await servedWithin(request, `${files}/video-1080p.mp4`, 120_000), "video-1080p.mp4");
-  expectNoPhoneTags(await servedWithin(request, `${files}/video.mp4`, 30_000), "video.mp4");
-  expectNoPhoneTags(await servedWithin(request, `${files}/video-720p.mp4`, 120_000), "video-720p.mp4");
+  expectNoPhoneTags(await servedWithin(api.request, `${files}/video-1080p.mp4`, 120_000), "video-1080p.mp4");
+  expectNoPhoneTags(await servedWithin(api.request, `${files}/video.mp4`, 30_000), "video.mp4");
+  expectNoPhoneTags(await servedWithin(api.request, `${files}/video-720p.mp4`, 120_000), "video-720p.mp4");
 
   const live = await uploadWhole(api, "motion-photo-tagged.jpg", "image/jpeg", MOTION_TAGGED);
   expect(live.item).toMatchObject({ kind: "photo" });
-  expectNoPhoneTags(await servedWithin(request, `${api.origin}/uploads/${live.item.id}/motion.mp4`, 150_000), "motion.mp4");
+  expectNoPhoneTags(await servedWithin(api.request, `${api.origin}/uploads/${live.item.id}/motion.mp4`, 150_000), "motion.mp4");
   await Promise.all([host.context.close(), priya.context().close()]);
 });
 
@@ -169,10 +170,10 @@ test("a 1080p HEVC clip is ready with its 1080p copy, and its 720p copy follows"
   const api = apiOf(priya, host.link);
   const { item } = await uploadWhole(api, "clip-hevc-1080p.mp4", "video/mp4", HEVC_1080, 2000);
   const files = `${api.origin}/uploads/${item.id}`;
-  await servedWithin(request, `${files}/video.mp4`, 120_000);
-  const large = await request.get(`${files}/video-1080p.mp4`);
+  await servedWithin(api.request, `${files}/video.mp4`, 120_000);
+  const large = await api.request.get(`${files}/video-1080p.mp4`);
   expect(large.status()).toBe(200);
-  const small = await servedWithin(request, `${files}/video-720p.mp4`, 120_000);
+  const small = await servedWithin(api.request, `${files}/video-720p.mp4`, 120_000);
   expect(probeServed(await large.body())).toMatchObject({ codec_name: "h264", width: 1920, height: 1080 });
   expect(probeServed(small)).toMatchObject({ codec_name: "h264", width: 1280, height: 720 });
   await Promise.all([host.context.close(), priya.context().close()]);
@@ -186,9 +187,9 @@ test("an event that asks for 720p only gives a 1080p HEVC clip a 720p copy and n
   const api = apiOf(priya, host.link);
   const { item } = await uploadWhole(api, "clip-hevc-1080p.mp4", "video/mp4", HEVC_1080, 2000);
   const files = `${api.origin}/uploads/${item.id}`;
-  await servedWithin(request, `${files}/video.mp4`, 120_000);
-  expect((await request.get(`${files}/video-720p.mp4`)).status()).toBe(200);
-  expect((await request.get(`${files}/video-1080p.mp4`)).status()).toBe(404);
+  await servedWithin(api.request, `${files}/video.mp4`, 120_000);
+  expect((await api.request.get(`${files}/video-720p.mp4`)).status()).toBe(200);
+  expect((await api.request.get(`${files}/video-1080p.mp4`)).status()).toBe(404);
   await Promise.all([host.context.close(), priya.context().close()]);
 });
 
@@ -200,13 +201,13 @@ test("an HDR clip keeps HLG in its original, and its copies come out in standard
   const api = apiOf(priya, host.link);
   const { item } = await uploadWhole(api, "clip-hdr.mp4", "video/mp4", HDR, 2000);
   const files = `${api.origin}/uploads/${item.id}`;
-  const original = await servedWithin(request, `${files}/video.mp4`, 120_000);
+  const original = await servedWithin(api.request, `${files}/video.mp4`, 120_000);
   expect(probeServed(original)).toMatchObject({ color_transfer: "arib-std-b67", color_primaries: "bt2020" });
   const standard = { codec_name: "h264", pix_fmt: "yuv420p", color_transfer: "bt709", color_primaries: "bt709" };
-  const large = await request.get(`${files}/video-1080p.mp4`);
+  const large = await api.request.get(`${files}/video-1080p.mp4`);
   expect(large.status()).toBe(200);
   expect(probeServed(await large.body())).toMatchObject(standard);
-  expect(probeServed(await servedWithin(request, `${files}/video-720p.mp4`, 120_000))).toMatchObject(standard);
+  expect(probeServed(await servedWithin(api.request, `${files}/video-720p.mp4`, 120_000))).toMatchObject(standard);
   await Promise.all([host.context.close(), priya.context().close()]);
 });
 

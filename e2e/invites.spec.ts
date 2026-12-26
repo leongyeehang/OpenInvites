@@ -1,6 +1,6 @@
 import { expectNoSeriousViolations } from "./axe";
 import { chooseLayout, createDraft, createPublished, type DraftFields, editSettings, openMore, publishInEditor, setGuestList } from "./events";
-import { latestMailTo, mailCountTo, MAILPIT, newHost, signUpVerified } from "./hosts";
+import { latestMailTo, mailCountTo, mailTo, newHost, signUpVerified } from "./hosts";
 import { clientAddress, expect, expectNotFoundAsSent, test, type APIRequestContext, type Browser, type Page } from "./test";
 import { openMyReply } from "./reply";
 
@@ -696,8 +696,7 @@ test("an event with 500 invites offers no form and says why, the server refuses 
 async function invitationTo(request: APIRequestContext, email: string, count: number) {
   await expect.poll(() => mailCountTo(request, email), { timeout: 30_000, message: `${count} emails to ${email}` }).toBe(count);
   const text = (await latestMailTo(request, email)).replace(/\r\n/g, "\n").trimEnd();
-  const search = await request.get(`${MAILPIT}/api/v1/search`, { params: { query: `to:${email}` } });
-  const { messages } = (await search.json()) as { messages: { Subject: string }[] };
+  const messages = await mailTo(request, email);
   return { subject: messages[0].Subject, text };
 }
 

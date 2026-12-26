@@ -15,7 +15,10 @@ import { SettingsSheet, EditorToolbar } from "@/editor/settings-sheet";
 import { EditorProvider } from "@/editor/status";
 import { EditorTopBar } from "@/editor/top-bar";
 import { eventHosts } from "@/events/hosts";
+import { planChangeMail, planChangeValues } from "@/events/plan-change-mail";
+import { PlanChangeNotice } from "@/events/plan-change-notice";
 import { findHostEvent } from "@/events/repository";
+import { untoldGuests } from "@/events/tell-guests";
 import { featureOn, siteFeatures } from "@/features";
 import { eventUrl } from "@/events/slug";
 import { formatDay, formatWhen, isDated, timeZones, toWallTime } from "@/events/time";
@@ -26,6 +29,7 @@ import { albumTotals } from "@/album/repository";
 import { instanceLimits } from "@/instance/repository";
 import { MEGABYTE } from "@/lib/sizes";
 import { ClientMessages } from "@/locale/client-messages";
+import { translatorFor } from "@/locale/messages";
 import { isMailConfigured } from "@/mail/config";
 import { countAnswersByQuestion, listQuestions } from "@/questions/repository";
 import { retentionFloorDays } from "@/retention/floor";
@@ -134,6 +138,11 @@ export default async function EditorPage({ params, searchParams }: PageProps<"/e
   // host has not answered it (M7 ticket 09): Empty the album, or Keep it. None while the album is
   // switched off.
   const reminded = features.album && event.albumRemindedAt !== null && event.albumReminderDays !== null && album.photos + album.videos > 0;
+  // A new time or place the guests have not been told of (events/told-plan.ts), with the words for
+  // it, which a host can also copy into a chat.
+  const untold = await untoldGuests(event);
+  const change = untold && planChangeValues(event, untold.known, event.locale, link);
+  const planChange = untold && change && { untold, changed: change.changed, message: planChangeMail(change, await translatorFor(event.locale)).body };
   // The page's sections as the host has arranged them (M8 ticket 25), and the switches Arrange
   // turns with them, which are the event's columns.
   const arrangement = parseArrangement(event.sections);
@@ -145,7 +154,7 @@ export default async function EditorPage({ params, searchParams }: PageProps<"/e
   };
 
   return (
-    <ClientMessages namespaces={["Editor", "Design", "Posters", "Events.form", "Events.manage", "Events.album", "Voting"]}>
+    <ClientMessages namespaces={["Editor", "Design", "Posters", "Events.form", "Events.manage", "Events.album", "Events.planChange", "Voting"]}>
       {/* The invite list's link to the settings opens the editor with them open (M6 ticket 08). */}
       <EditorProvider sheet={sheet === "settings" ? "settings" : null}>
         <ThemedPage
@@ -164,17 +173,19 @@ export default async function EditorPage({ params, searchParams }: PageProps<"/e
                   hosts: can(event.role, "manageCoHosts"),
                   invites: can(event.role, "guests"),
                   duplicate: can(event.role, "duplicate"),
+                  wall: features.album && event.albumEnabled,
                   deletable: can(event.role, "delete"),
                   rsvps,
                 }}
               />
-              {(notices.length > 0 || reminded) && (
+              {(notices.length > 0 || reminded || planChange) && (
                 <div className="fixed inset-x-3 top-[calc(max(env(safe-area-inset-top),0.75rem)+3rem)] z-30 mx-auto flex max-w-md flex-col gap-2">
                   {notices.map((notice) => (
                     <p key={notice} className="dark rounded-2xl border bg-popover/95 px-4 py-2.5 text-sm text-popover-foreground shadow-lg backdrop-blur-xl">
                       {notice}
                     </p>
                   ))}
+                  {planChange && <PlanChangeNotice eventId={event.id} {...planChange} className="dark rounded-2xl border bg-popover/95 px-4 py-3 text-popover-foreground shadow-lg backdrop-blur-xl" />}
                   {reminded && <AlbumReminderNotice eventId={event.id} album={album} className="dark rounded-2xl border bg-popover/95 px-4 py-3 text-popover-foreground shadow-lg backdrop-blur-xl" />}
                 </div>
               )}

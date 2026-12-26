@@ -1,13 +1,16 @@
+import { Download } from "lucide-react";
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import { getLocale, getTranslations } from "next-intl/server";
 import { notFound } from "next/navigation";
 import { requireHost } from "@/auth/session";
+import { Button } from "@/components/ui/button";
 import { findHostEvent } from "@/events/repository";
 import { formatMoment } from "@/events/time";
 import { ClientMessages } from "@/locale/client-messages";
 import { inviteState } from "@/invites/invite";
 import { listInvites } from "@/invites/repository";
+import { FailedMailNotice } from "@/mail/failed-mail-notice";
 import { listAnswersByGuest } from "@/questions/repository";
 import { asTally, countRsvps, groupByStatus } from "@/rsvps/counts";
 import { listGuestList } from "@/rsvps/repository";
@@ -72,6 +75,7 @@ export default async function GuestListPage({ params }: PageProps<"/events/[id]/
           {counts.pending > 0 && ` · ${t("pendingCount", { count: counts.pending })}`}
         </p>
       </ManageIntro>
+      <FailedMailNotice eventId={event.id} />
 
       {guests.length === 0 ? (
         <Glass className="p-4">
@@ -126,8 +130,16 @@ export default async function GuestListPage({ params }: PageProps<"/events/[id]/
           )}
         </GuestSection>
       )}
-      <Veil>
+      <Veil className="flex flex-wrap items-center gap-x-4 gap-y-2">
         <p className="text-sm text-muted-foreground">{t("live")}</p>
+        {guests.length + unanswered.length > 0 && (
+          <Button asChild variant="outline" size="sm">
+            <a href={`/api/events/${event.id}/guests.csv`} download>
+              <Download aria-hidden />
+              {t("export.download")}
+            </a>
+          </Button>
+        )}
       </Veil>
     </ClientMessages>
   );

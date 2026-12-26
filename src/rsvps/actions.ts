@@ -12,19 +12,20 @@ import { can } from "@/hosts/role";
 import { findInviteOnThisDevice } from "@/invites/device";
 import { gateFor } from "@/invites/gate";
 import { parseAnswers, type AnswerFields } from "@/questions/answers";
-import { listQuestions, saveAnswers } from "@/questions/repository";
+import { listQuestions } from "@/questions/repository";
 import type { FormState } from "@/lib/form-state";
 import { isMailConfigured } from "@/mail/config";
 import { kickMailWorker } from "@/mail/worker";
 import { consume } from "@/rate-limit/rate-limit";
 import { checkTurnstile } from "@/turnstile/verify";
 import { admit } from "./admission";
+import { confirmsReply } from "./confirmation";
 import { proveEmail } from "./email-code";
 import { parseHostEdit, parseRsvpForm, type RsvpFormFields } from "./form";
 import { findRsvpOnThisDevice, guestRsvp, type SaveRsvpResult } from "./guest";
 import { repliesAtLimit } from "./limit";
 import { notifyHostsOfRsvp } from "./notify-hosts";
-import { approveRsvp, countHeadcount, declineRsvp, deleteRsvp, editRsvpAsHost, moveToGoing, saveRsvp } from "./repository";
+import { approveRsvp, countHeadcount, countItemsOf, declineRsvp, deleteRsvp, editRsvpAsHost, moveToGoing, saveRsvp } from "./repository";
 import { rsvpCookieName, rsvpCookieOptions } from "./token";
 import { needsCode } from "./verification";
 import { eventPaths } from "@/events/slug";
@@ -53,8 +54,9 @@ function answersFrom(formData: FormData): AnswerFields {
   return given;
 }
 
-// A write of an RSVP that promoted guests from the waitlist, or that a host approved, queued their
-// email in its transaction: it goes as soon as the action has answered.
+// A write of an RSVP that promoted guests from the waitlist, that a host approved, or that is
+// confirmed to its guest, queued the email in its transaction: it goes as soon as the action has
+// answered.
 function sendQueuedMail(mailed: boolean): void {
   if (mailed) after(kickMailWorker);
 }
@@ -120,16 +122,16 @@ export async function saveRsvpAction(slug: string, formData: FormData): Promise<
   const locale = await getLocale();
   // The approval and the capacity decide what the reply becomes, in the transaction that writes it:
   // waiting for the host, Going, on the waitlist, or refused when a Going guest brings more people
-  // than there is room for.
-  const outcome = await saveRsvp(event.id, { ...parsed.input, locale }, mine, proven, invite);
+  // than there is room for. The answers are saved with it, and the email that confirms it is queued
+  // with it, unless this client has caused as many as the instance allows to addresses nobody has
+  // proven (rate-limit/config.ts).
+  const confirm = isMailConfigured() && confirmsReply(parsed.input, mine?.rsvp) && (proven || (await consume("confirmation", requestHeaders)).allowed);
+  const outcome = await saveRsvp(event.id, { ...parsed.input, locale }, mine, proven, invite, { answers: answers.answers, confirm });
   if ("refused" in outcome) {
     return outcome.refused === "capacityFull" ? { error: "capacityFull", placesLeft: outcome.placesLeft } : { error: outcome.refused };
   }
   const { saved, written, previous, waitlistPosition, mailed } = outcome;
   sendQueuedMail(mailed);
-  // Two writes rather than one transaction: a failure between them leaves the RSVP saved with
-  // its previous answers, which the guest can put right by answering again.
-  await saveAnswers(saved.rsvp.id, answers.answers);
   const jar = await cookies();
   if (saved.token && jar.get(rsvpCookieName(event.id))?.value !== saved.token) {
     // A new RSVP, or one this device held only by the personal invite it opened: this device now
@@ -149,12 +151,15 @@ export async function saveRsvpAction(slug: string, formData: FormData): Promise<
 
 // Withdrawing: the RSVP goes, and so does this device's memory of it. A guest may withdraw from
 // an event that no longer takes answers. Counted against the RSVP limit before anything is
-// looked up, as an answer is.
-export async function removeRsvpAction(slug: string): Promise<{ error?: "tooFast" }> {
+// looked up, as an answer is. What the guest added to the album goes with it, so unless they have
+// been told (`knowing`), one who added anything is answered with how much, and nothing goes yet.
+export async function removeRsvpAction(slug: string, knowing = false): Promise<{ error?: "tooFast"; items?: number }> {
   if (!(await consume("rsvp", await headers())).allowed) return { error: "tooFast" };
   const event = await findEventBySlug(slug);
   if (!event || (await gateFor(event)).page !== "invitation") return {};
   const mine = await findRsvpOnThisDevice(event.id);
+  const items = mine && !knowing ? await countItemsOf(mine.rsvp.id) : 0;
+  if (items > 0) return { items };
   const { removed, mailed } = mine ? await deleteRsvp(event.id, mine.rsvp.id, "guest") : { removed: undefined, mailed: false };
   sendQueuedMail(mailed);
   (await cookies()).delete(rsvpCookieName(event.id));

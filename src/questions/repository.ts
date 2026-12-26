@@ -1,5 +1,5 @@
 import { and, asc, eq, notInArray, sql } from "drizzle-orm";
-import { getDb } from "@/db/client";
+import { getDb, type Db } from "@/db/client";
 import { answer, question, rsvp } from "@/db/schema";
 import type { Answer, AnswerFields } from "./answers";
 import type { Question, QuestionInput } from "./question";
@@ -31,10 +31,11 @@ export async function countAnswersByQuestion(eventId: string): Promise<Record<st
 }
 
 // Saves the host's list whole: a question they dropped is removed, taking its answers with it;
-// one they kept is updated where it now sits; a new one is added.
-export async function saveQuestions(eventId: string, questions: QuestionInput[]): Promise<void> {
+// one they kept is updated where it now sits; a new one is added. The editor saves them in the
+// transaction that saves the settings beside them.
+export async function saveQuestions(eventId: string, questions: QuestionInput[], db: Db = getDb()): Promise<void> {
   const kept = questions.map((each) => each.id).filter((id): id is string => id !== undefined);
-  await getDb().transaction(async (tx) => {
+  await db.transaction(async (tx) => {
     await tx
       .delete(question)
       .where(kept.length === 0 ? eq(question.eventId, eventId) : and(eq(question.eventId, eventId), notInArray(question.id, kept)));
@@ -45,12 +46,16 @@ export async function saveQuestions(eventId: string, questions: QuestionInput[])
   });
 }
 
-// A guest's answers, replaced whole every time they answer, the way their RSVP is.
-export async function saveAnswers(rsvpId: string, answers: Answer[]): Promise<void> {
-  await getDb().transaction(async (tx) => {
-    await tx.delete(answer).where(eq(answer.rsvpId, rsvpId));
-    if (answers.length > 0) await tx.insert(answer).values(answers.map((each) => ({ rsvpId, ...each })));
-  });
+// A guest's answers, replaced whole every time they answer, the way their RSVP is, in the
+// transaction that writes it (rsvps/repository.ts, saveRsvp), which holds the event's lock: a host
+// saving their questions takes the same lock, so one removed since the guest's form was drawn is
+// already gone here, and its answer is left out rather than refusing the reply.
+export async function saveAnswers(eventId: string, rsvpId: string, answers: Answer[], tx: Db): Promise<void> {
+  await tx.delete(answer).where(eq(answer.rsvpId, rsvpId));
+  if (answers.length === 0) return;
+  const asked = new Set((await tx.select({ id: question.id }).from(question).where(eq(question.eventId, eventId))).map(({ id }) => id));
+  const kept = answers.filter((each) => asked.has(each.questionId));
+  if (kept.length > 0) await tx.insert(answer).values(kept.map((each) => ({ rsvpId, ...each })));
 }
 
 // What one guest answered, for prefilling their form when they come back to change it.

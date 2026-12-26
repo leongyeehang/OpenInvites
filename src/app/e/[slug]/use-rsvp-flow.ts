@@ -1,3 +1,4 @@
+import { useTranslations } from "next-intl";
 import { type ReactNode, useEffect, useEffectEvent, useRef, useState, useTransition } from "react";
 import { answerAfterPicking, type AnswerFields } from "@/questions/answers";
 import type { Question } from "@/questions/question";
@@ -121,6 +122,7 @@ export function useRsvpFlow(
   land: (target: Landing, status: RsvpStatus) => void,
 ) {
   const { effect } = useTheme().theme;
+  const t = useTranslations("Rsvp");
   const [step, setStep] = useState<Step>(mine ? "done" : "idle");
   const [answer, setAnswer] = useState(mine);
   const [draft, setDraft] = useState<Draft>(() => draftFrom(mine, settings, answers, invite));
@@ -271,7 +273,12 @@ export function useRsvpFlow(
 
   const withdraw = () =>
     startWithdrawing(async () => {
-      const result = await removeRsvpAction(slug);
+      let result = await removeRsvpAction(slug);
+      // The browser's own question, as it reads the same in every layout this flow is drawn in.
+      if (result.items) {
+        if (!window.confirm(t("removeItems", { count: result.items }))) return;
+        result = await removeRsvpAction(slug, true);
+      }
       setWithdrawRefusal(result.error);
       if (result.error) return;
       landing.current = "status";

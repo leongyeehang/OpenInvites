@@ -5,7 +5,7 @@ import { recreate } from "./instances";
 
 // Ticket 10: retention. Runs against `app-fresh` (with mail) and `app-no-mail` after the limits
 // spec (the `retention-instance` project), and recreates both, so each starts empty and keeps
-// events a year, as a new instance does. On each, the first host makes an event that ended two
+// events for ever, as a new instance does (0.9), until its first host sets a year. On each, the first host makes an event that ended two
 // years ago and shares it with a co-host; then both app containers are restarted, as an upgrade
 // restarts them, so the clock's first minute after the start sweeps with the events there (spec,
 // "Retention"; Review Focus 2): they are marked and not deleted, and with mail every host is
@@ -70,6 +70,17 @@ async function openRegistration(page: Page) {
   await expect(page.getByText("Saved.")).toBeVisible();
 }
 
+// The first host has events deleted a year after they end, which no new instance does by itself.
+async function keepAYear(page: Page) {
+  await page.goto("/instance");
+  await expect(page.getByLabel("Keep forever")).toBeChecked();
+  await page.getByLabel("Keep forever").uncheck();
+  await page.getByLabel("Keep events for").fill("365");
+  const limits = page.locator("form").filter({ has: page.getByLabel("Events per host") });
+  await limits.getByRole("button", { name: "Save" }).click();
+  await expect(limits.getByText("Saved.")).toBeVisible();
+}
+
 // From the editor's More: its owner makes a co-host link, and a second host, signed up in a
 // browser of their own, accepts it.
 async function addCoHost(browser: Browser, ownerPage: Page, baseURL: string, signUpHost: (page: Page) => Promise<string>) {
@@ -131,6 +142,7 @@ test("the first host of each instance shares an event with a co-host and dates i
   await dismissOperatorWelcome(operator);
   await verifyEmail(operator, request, host.email);
   await openRegistration(operator);
+  await keepAYear(operator);
   // Dated ahead until the co-host has joined, so that no sweep marks it before they are a host.
   await createDraft(operator, { title: TITLE, start: daysAgo(-365) });
   party = operator.url();
@@ -148,6 +160,7 @@ test("the first host of each instance shares an event with a co-host and dates i
   await signUp(noMailHost, newHost("retention-no-mail"));
   await dismissOperatorWelcome(noMailHost);
   await openRegistration(noMailHost);
+  await keepAYear(noMailHost);
   // An event that ended long ago, which the first minute after this instance started marks. Once
   // its mark shows, nothing sweeps here until the restart, so the party, dated back only then, is
   // marked by the restart's sweep and, with no floor here, deleted by the next.
@@ -295,11 +308,12 @@ test("on the instance with no floor, the next sweep deletes the marked event: it
   await expect(noMailCoHost.getByText("That link is taken.")).toBeVisible({ timeout: 15_000 });
 });
 
-test("on an instance upgraded with the default, a new event's manage page gives the period of a year", async ({ browser, request }) => {
+test("on an instance whose operator set no period, a new event's pages name none", async ({ browser, request }) => {
   const page = await (await browser.newContext({ baseURL: "http://localhost:3000" })).newPage();
   await signUpVerified(page, request, "retention-app");
   await createDraft(page, { title: "Mei’s picnic", start: "2027-05-01T12:00" });
-  await policySaid(page, POLICY);
-  await expect(page.getByText(MARKED)).toHaveCount(0);
+  await page.getByRole("button", { name: /^When:/ }).click();
+  await expect(page.getByRole("dialog", { name: "When" }).getByLabel("Starts")).toBeVisible();
+  await expect(page.getByText(/^Events on this site are deleted /)).toHaveCount(0);
   await page.context().close();
 });

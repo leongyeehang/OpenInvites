@@ -1,10 +1,12 @@
 import { PHASE_PRODUCTION_BUILD } from "next/constants";
 import { sweepAbandonedUploads } from "@/album/abandoned";
+import { queueDueFollowUps } from "@/album/follow-up";
 import { sendAlbumReminders } from "@/album/reminders";
 import { queueDueReminders } from "@/reminders/queue";
 import { sweepRetention } from "@/retention/sweep";
 import { deleteStaleEmailCodes } from "@/rsvps/repository";
 import { isMailConfigured } from "./config";
+import { forgetOldFailures } from "./failed";
 import { sendDue } from "./outbox";
 
 const EVERY_MINUTE = 60_000;
@@ -52,12 +54,14 @@ async function sweepWhenDue(now: Date): Promise<void> {
 }
 
 // The hour's steps, each in its own try/catch so one that fails does not skip the others (M7
-// ticket 06): the album reminders (ticket 09), retention, then the uploads never finished.
+// ticket 06): the album reminders (ticket 09), retention, the uploads never finished, then the
+// month-old mail that could not be sent.
 async function sweepHourly(now: Date): Promise<void> {
   const steps: [string, () => Promise<void>][] = [
     ["Album reminders: the sweep failed:", () => sendAlbumReminders(now)],
     ["Retention: the sweep failed:", () => sweepRetention(now)],
     ["Uploads: the sweep failed:", () => sweepAbandonedUploads(now)],
+    ["Mail: forgetting old failures failed:", () => forgetOldFailures(now)],
   ];
   for (const [label, step] of steps) {
     try {
@@ -87,6 +91,7 @@ export async function kickMailWorker(): Promise<void> {
     do {
       state.again = false;
       await queueDueReminders(new Date());
+      await queueDueFollowUps(new Date());
       await sendDue(new Date());
     } while (state.again);
   } catch (error) {

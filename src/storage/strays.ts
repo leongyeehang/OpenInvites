@@ -49,6 +49,11 @@ const NAMES: Record<Kind, Set<string>> = {
   picture: new Set(Object.values(RENDITIONS).map(({ file }) => file)),
 };
 
+// Every file an item or picture of `kind` may have.
+export function filesOf(kind: Kind): string[] {
+  return [...NAMES[kind]];
+}
+
 // Whether an item or picture of `kind` names `file`.
 export function namedBy(kind: Kind, file: string): boolean {
   return NAMES[kind].has(file);

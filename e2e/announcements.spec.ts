@@ -1,5 +1,5 @@
 import { createPublished, openMore } from "./events";
-import { MAILPIT, latestMailTo, mailCountTo, newHost } from "./hosts";
+import { latestMailTo, mailCountTo, mailTo, newHost } from "./hosts";
 import { expect, test, type APIRequestContext, type Browser, type Page } from "./test";
 
 // Ticket 03: the host posts an announcement, which shows on the event page for everyone and is
@@ -53,8 +53,7 @@ async function announce(hostPage: Page, text: string, audience: Status[]) {
 }
 
 async function subjectOfLatestMailTo(request: APIRequestContext, email: string): Promise<string> {
-  const search = await request.get(`${MAILPIT}/api/v1/search`, { params: { query: `to:${email}` } });
-  const { messages } = (await search.json()) as { messages: { Subject: string }[] };
+  const messages = await mailTo(request, email);
   return messages[0].Subject;
 }
 

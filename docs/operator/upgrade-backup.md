@@ -36,6 +36,33 @@ Going back to an older release after a newer one has migrated the database is no
 Restore the backup you took before upgrading instead, as in
 [Going back to an older release](#going-back-to-an-older-release).
 
+### Upgrading to 0.9
+
+One migration, `0065`, runs as the app starts. It adds columns and changes no existing event's
+details, and the upgrade sends nobody an email by itself. 0.8 cannot be put back on a database 0.9 has
+migrated without risk: to go back, restore the backup taken before upgrading, as in
+[Going back to an older release](#going-back-to-an-older-release).
+
+- **Your retention period stays as it is.** Only a new instance now keeps events for ever; yours
+  keeps the period on the Limits card, a year unless you changed it. To keep every event and its
+  album from now on, tick **Keep forever** there.
+- **Photos take more room.** A photo is now kept at its full size beside the copies the page shows,
+  so new photos take several times the disk they did
+  ([configuration.md](configuration.md#uploaded-pictures-and-videos)). Look at the Storage card, and
+  at how much room your backups have. The limits count uploads as before, and photos already in
+  albums do not change.
+- **An album's files open only for those who see the album.** Addresses of photos copied out of an
+  album stop opening for anyone else, and a CDN no longer keeps them. **If a CDN or a caching proxy is
+  in front of your instance, purge its cache of `/uploads/` once after the upgrade**: 0.8 told it to
+  keep album files for a year, and until they are purged it goes on giving them to whoever has the
+  address, without asking the instance.
+- **Guests who give an email are sent their reply**, on every event, those that exist included, from
+  the first reply after the upgrade. `RATE_LIMIT_CONFIRMATION` bounds them.
+- **The morning-after email is off** for every event that exists, and on for new ones; each host
+  may switch it in the event's album settings.
+- **Mail that could not be sent before the upgrade is not brought back.** From now on it is kept 30
+  days and shown.
+
 ### Upgrading to 0.8
 
 0.8 gives an album's videos several sizes and a player that picks among them, keeps an Android

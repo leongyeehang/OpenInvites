@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { AlbumViewer } from "./album";
-import { ALBUM_VISIBILITIES, albumView, photoScope, photoStatusFor } from "./visibility";
+import { ALBUM_VISIBILITIES, albumView, inPhotoScope, photoScope, photoStatusFor } from "./visibility";
 
 const host: AlbumViewer = { kind: "host", hostId: "h1" };
 const visitor: AlbumViewer = { kind: "visitor" };
@@ -71,5 +71,21 @@ describe("photoStatusFor", () => {
   it("approves every photo while approval is off", () => {
     expect(photoStatusFor({ albumApprovalRequired: false }, guest("going"))).toBe("approved");
     expect(photoStatusFor({ albumApprovalRequired: false }, host)).toBe("approved");
+  });
+});
+
+describe("inPhotoScope", () => {
+  const theirs = { status: "approved" as const, rsvpId: "r2" };
+  const waiting = { status: "pending" as const, rsvpId: "r2" };
+  const own = { status: "pending" as const, rsvpId: "r1" };
+
+  it("opens to each viewer what the album lists for them", () => {
+    expect([theirs, waiting, own].map((item) => inPhotoScope("all", item))).toEqual([true, true, true]);
+    expect([theirs, waiting, own].map((item) => inPhotoScope({ approved: true, own: "r1" }, item))).toEqual([true, false, true]);
+    expect([theirs, waiting, own].map((item) => inPhotoScope({ own: "r1" }, item))).toEqual([false, false, true]);
+  });
+
+  it("takes a host's photo for nobody's own", () => {
+    expect(inPhotoScope({ own: "r1" }, { status: "approved", rsvpId: null })).toBe(false);
   });
 });

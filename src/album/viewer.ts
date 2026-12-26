@@ -1,6 +1,7 @@
 import { getSession } from "@/auth/session";
 import { findHostEvent } from "@/events/repository";
 import { findRsvpOnThisDevice } from "@/rsvps/guest";
+import type { MyRsvp } from "@/rsvps/repository";
 import type { AlbumViewer } from "./album";
 
 // Who is in front of an event's album, as the page and its actions decide it: a host of the event
@@ -9,6 +10,10 @@ import type { AlbumViewer } from "./album";
 export async function albumViewer(eventId: string): Promise<AlbumViewer> {
   const session = await getSession();
   if (session && (await findHostEvent(session.user.id, eventId))) return { kind: "host", hostId: session.user.id };
-  const mine = await findRsvpOnThisDevice(eventId);
+  return viewerOf(await findRsvpOnThisDevice(eventId));
+}
+
+// Someone who does not host the event, by the RSVP on their device.
+export function viewerOf(mine: MyRsvp | undefined): Exclude<AlbumViewer, { kind: "host" }> {
   return mine ? { kind: "guest", rsvpId: mine.rsvp.id, approval: mine.rsvp.approval, status: mine.rsvp.status, name: mine.rsvp.name } : { kind: "visitor" };
 }

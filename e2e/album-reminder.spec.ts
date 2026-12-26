@@ -124,7 +124,7 @@ test("the first sweep after a restart reminds the hosts on the dashboard, the ma
 
   const text = await reminderTo(request, hostEmail, PARTY);
   expect(text).toContain("You asked to be reminded about the album 90 days after Ada’s garden party. It holds 1 photo and no videos (");
-  expect(text).toContain("Nothing is deleted on its own");
+  expect(text).toContain("This reminder deletes nothing.");
   expect(text).toContain(party);
   expect(text).toContain("choose Never under “Remind me about the album”");
 

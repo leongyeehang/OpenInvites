@@ -25,9 +25,15 @@ function folded(line: string): string[] {
   return parts;
 }
 
+// The entry's revision, which only has to rise with every change: the seconds from the start of 2026,
+// before any event was made here, to the event's last change.
+function revisionOf(updatedAt: Date): number {
+  return Math.max(0, Math.floor((updatedAt.getTime() - Date.UTC(2026, 0, 1)) / 1000));
+}
+
 // The event as a calendar file (spec, "Calendar"): a stable identifier, the times, the title,
 // the place, the description, and the link back to the invitation.
-export function buildIcs(event: CalendarEvent, link: string, now: Date): string {
+export function buildIcs(event: CalendarEvent & { updatedAt: Date }, link: string, now: Date): string {
   const when = event.allDay
     ? [
         `DTSTART;VALUE=DATE:${basicDateIn(event.startsAt, event.timeZone)}`,
@@ -45,6 +51,10 @@ export function buildIcs(event: CalendarEvent, link: string, now: Date): string 
     "BEGIN:VEVENT",
     `UID:${event.id}@openinvites`,
     `DTSTAMP:${utcStamp(now)}`,
+    // Which of two copies of the entry is the newer, so a calendar given the file again after the
+    // host moved the event replaces what it has (RFC 5545, 3.8.7.3 and 3.8.7.4).
+    `LAST-MODIFIED:${utcStamp(event.updatedAt)}`,
+    `SEQUENCE:${revisionOf(event.updatedAt)}`,
     ...when,
     `SUMMARY:${escaped(event.title)}`,
     ...(event.location ? [`LOCATION:${escaped(event.location)}`] : []),

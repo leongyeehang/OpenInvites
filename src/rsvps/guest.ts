@@ -1,10 +1,9 @@
 import { cookies } from "next/headers";
-import { baseUrl } from "@/instance/env";
 import { findInvitedRsvpOnThisDevice } from "@/invites/device";
-import { inviteUrl } from "@/invites/invite";
 import { findInviteById } from "@/invites/repository";
 import type { AnswerError } from "@/questions/answers";
 import type { Approval } from "./admission";
+import { editLinkOf } from "./edit-link";
 import type { RsvpFormError, SavedStatus } from "./form";
 import { findRsvpByToken, type MyRsvp } from "./repository";
 import { rsvpCookieName } from "./token";
@@ -55,12 +54,6 @@ export type SaveRsvpResult = {
 export function guestRsvp(mine: MyRsvp, waitlistPosition: number | null): GuestRsvp {
   const { status, approval, name, plusOnes, plusOneNames, email, phone } = mine.rsvp;
   return { status, approval, name, plusOnes, plusOneNames, email, phone, editLink: editLinkOf(mine), waitlistPosition };
-}
-
-// A device holds a reply by its edit token, or through the invite it is tied to, or both
-// (repository.ts, MyRsvp), so one of the two links is always there.
-function editLinkOf(held: MyRsvp): string {
-  return held.inviteToken !== null ? inviteUrl(held.inviteToken) : `${baseUrl()}/r/${held.token}`;
 }
 
 // The RSVP the guest in front of us holds on this device. The cookie carries their edit token,

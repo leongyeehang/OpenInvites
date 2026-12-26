@@ -1,6 +1,6 @@
 import { expect, expectNotFoundAsSent, test, type APIRequestContext, type Browser, type Page } from "./test";
 import { createPublished, openMore } from "./events";
-import { MAILPIT, latestMailTo, mailCountTo, newHost } from "./hosts";
+import { latestMailTo, mailCountTo, mailTo, newHost } from "./hosts";
 import { openMyReply } from "./reply";
 
 // The first email to guests (ticket 02): cancelling a published event tells the Going and Maybe
@@ -41,8 +41,7 @@ async function cancel(hostPage: Page) {
 async function onlyMailTo(request: APIRequestContext, email: string) {
   await expect.poll(() => mailCountTo(request, email), { timeout: 30_000, message: `an email to ${email}` }).toBe(1);
   const text = (await latestMailTo(request, email)).trimEnd();
-  const search = await request.get(`${MAILPIT}/api/v1/search`, { params: { query: `to:${email}` } });
-  const { messages } = (await search.json()) as { messages: { Subject: string }[] };
+  const messages = await mailTo(request, email);
   return { subject: messages[0].Subject, text };
 }
 

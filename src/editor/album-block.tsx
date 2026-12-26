@@ -3,6 +3,7 @@
 import { useTranslations } from "next-intl";
 import { useId } from "react";
 import { ALBUM_REMINDER_CHOICES, type AlbumTotals } from "@/album/album";
+import { AlbumDownload } from "@/album/album-download";
 import { EmptyAlbumDialog } from "@/album/empty-album-dialog";
 import { setAlbumReminderAction } from "@/album/host-actions";
 import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui/field";
@@ -11,7 +12,8 @@ import { useEditor } from "./status";
 
 // The album's own controls in the Settings sheet (M7 ticket 09), after its form, which posts every
 // field on every change: when to be reminded about the album, saved on its own through the editor's
-// save status, and Empty the album, confirmed, while the album holds anything. The parent keys this
+// save status, and, while the album holds anything, Download the album (ADR-0010) and Empty the
+// album, confirmed. The parent keys this
 // on the days, so a choice made elsewhere (Keep it) shows here after the page refreshes.
 export function AlbumBlock({ eventId, album, reminderDays }: { eventId: string; album: AlbumTotals; reminderDays: number | null }) {
   const t = useTranslations("Events.album");
@@ -39,9 +41,15 @@ export function AlbumBlock({ eventId, album, reminderDays }: { eventId: string; 
         <FieldDescription id={`${id}-remind-hint`}>{t("remindHint")}</FieldDescription>
       </Field>
       {album.photos + album.videos > 0 && (
-        <div>
-          <EmptyAlbumDialog eventId={eventId} album={album} />
-        </div>
+        <>
+          <div className="flex flex-col items-start gap-2">
+            <AlbumDownload eventId={eventId} />
+            <FieldDescription>{t("downloadHint")}</FieldDescription>
+          </div>
+          <div>
+            <EmptyAlbumDialog eventId={eventId} album={album} />
+          </div>
+        </>
       )}
     </FieldGroup>
   );

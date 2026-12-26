@@ -262,17 +262,18 @@ Nothing is removed by the clock.
 
 ### Retention
 
-Events are deleted a set time after they end: **Keep events for**, on the Limits card of
-Site settings, from 30 to 3,650 days, 365 (a year) by default, on a new instance and on one
-upgraded from 0.3 alike. An event ends at its end time, or its start time if it has none; an
+A new instance keeps every event until one of its hosts deletes it (0.9). To have events deleted a
+set time after they end, untick **Keep forever** on the Limits card of Site settings and give
+**Keep events for** from 30 to 3,650 days. An instance first set up before 0.9 keeps the period it
+has, which was 365 days (a year) unless you changed it. An event ends at its end time, or its start time if it has none; an
 all-day event at the end of its last day, in its own time zone. Drafts and cancelled events are
 counted the same way.
 
 Once an event ended the period less 30 days ago, it is marked to be deleted. Its manage page then
 says "This event will be deleted on" the day, and the host's dashboard says "Will be deleted on"
 it; with mail, each of its hosts, co-hosts included, is emailed once, with that day, the period,
-and that **Duplicate** keeps the event's details for another time. Every manage page also names the
-period.
+that **Duplicate** keeps the event's details for another time, and that its album and guest list can
+be downloaded. Every manage page also names the period.
 An event is deleted once it ended the whole period ago and its mark is at least 30 days old, so
 nothing is ever deleted sooner than 30 days after its hosts were warned, with mail or without.
 Raising the period takes the mark off every event it no longer brings within 30 days of deletion;
@@ -336,8 +337,16 @@ With mail configured:
   approval, when they approve photos before they're shown, unless they turn it off for the event;
 - the hosts are emailed once, so many days after an event as its host chose (60 by default, set
   on Site settings and changed per event), that its album holds photos and videos to empty or
-  keep; nothing is deleted on its own;
+  keep; the reminder deletes nothing;
 - the hosts are emailed when the site's operator clears their event's album from Site settings;
+- a guest who gave an email is sent their reply, with when and where the event is and their edit link,
+  once for each address they give (0.9), unless they said Can't go;
+- when a host changes the time or place of an event guests have answered, the editor asks whether to
+  tell the guests who knew the old one; those who gave an email are written to only if the host
+  presses it (0.9);
+- guests who came and gave an email are written to once, from ten the morning after, with the way to
+  the album, while it is open and on, and unless the host turns it off for the event; it is off for
+  every event made before 0.9;
 - guests who gave an email are told when the host cancels the event, if they said Going or Maybe
   or are on the waitlist, whether or not the host had approved their reply yet; guests the host
   declined are not written to;
@@ -372,7 +381,7 @@ mail; an invitation goes only to an email the host typed into the invite list.
 Mail also lets a host have the instance email anyone. A host can reply to their own event as many
 times as they like, typing any addresses into its RSVP form, and then post announcements to them, or
 type them into its invite list and send them the invitation; nothing checks that an address belongs
-to someone who asked. Only `RATE_LIMIT_RSVP` and `RATE_LIMIT_MAIL` bound how fast, and they count
+to someone who asked. Only `RATE_LIMIT_RSVP`, `RATE_LIMIT_CONFIRMATION` and `RATE_LIMIT_MAIL` bound how fast, and they count
 per client address; the operator's limits on replies per event and events per host (Limits, above)
 bound how many addresses one host can gather. With registration Invitation only, the default, the
 hosts are people you admitted. If you open registration on an instance with mail, anyone who signs
@@ -381,8 +390,13 @@ up can do this.
 The app sends event mail (everything above about an event but the codes guests ask for, which go
 at once because the guest is waiting for them) from a queue inside the app container, so there is nothing
 else to run. It sends what someone has just queued at once, and checks the queue once a minute,
-which is also when it queues the reminders that have fallen due. A message that fails is retried
-a few times over about an hour and a half; if it still fails, it is dropped and the log says why.
+which is also when it queues the reminders that have fallen due. A message that fails is tried again
+after 1, 5, 15 and 60 minutes, then 4 and 12 hours, which outlasts most mail providers' bad
+evenings. One that no longer holds by then is dropped instead: to a guest who has stopped mail or taken
+back their reply, a reminder of an event that has begun or moved, or anything but the cancellation
+and the hosts' announcements about an event called off. One that still fails is kept, unsent, for 30 days (0.9): the event's hosts see who it was
+for on its Guest list, Invites and Announcements pages, with **Try again** and **Dismiss**, and Site settings'
+**Email** card shows you all of them, with your mail server's own last answer.
 
 Without mail, none of those emails exist: hosts are not asked to verify, and you reset a
 forgotten password with the command in [upgrade-backup.md](upgrade-backup.md#resetting-a-hosts-password).
@@ -397,7 +411,9 @@ announcement that emails guests, once however many it reaches, a host's sending 
 for one or for everyone not yet sent, and each code sent to a guest to prove their email, as well as
 each ask for a code on an invite-only event's locked page, whether or not the address is on its
 invite list. The hosts' reply emails come from guests' RSVPs, so `RATE_LIMIT_RSVP` bounds them;
-their comment emails come from comments, which `RATE_LIMIT_COMMENT` bounds; and their emails about
+their comment emails come from comments, which `RATE_LIMIT_COMMENT` bounds; the emails that
+confirm guests' replies count against `RATE_LIMIT_CONFIRMATION`, past which replies are still taken,
+without the email; and their emails about
 photos awaiting approval come from guests' uploads, one email to each host an upload, which
 `RATE_LIMIT_UPLOAD` bounds.
 
@@ -470,9 +486,18 @@ picture as the invitation, at two widths) and `<id>-poster-copy.webp` (the small
 behind it), and `<id>-card.jpg` (the link's preview card). They are removed when the host
 replaces the picture or deletes the event or their account.
 
-A photo added to an event's album is re-encoded the same way and kept as two files named after
-the photo's id: `<id>-photo.webp` (up to 2048 pixels, for the viewer and Download) and
-`<id>-photo-thumb.webp` (the album's square thumbnail). They are removed with the photo: when
+A photo added to an event's album is kept as three files named after the photo's id:
+`<id>-photo-full.jpg` (0.9: its full size, for Download and the album's ZIP), `<id>-photo.webp` (up
+to 2048 pixels, for the viewer) and `<id>-photo-thumb.webp` (the album's square thumbnail). The full
+size of a JPEG is the picture as sent, never encoded again, with its location, device and every
+other detail left out; another format is encoded as a JPEG once, unless that would take more than
+twice the room of what was sent (and more than 1 MB), when the photo has no full size. So a photo takes about what was
+uploaded plus a few hundred kilobytes, several times what it took before 0.9: allow a gigabyte for
+every two or three hundred phone photos. Photos added before 0.9 have the last two files only. An
+album's files, videos included, are sent only to visitors the album shows them to
+([ADR-0009](../adr/0009-album-files-only-for-who-sees-the-album.md)), so a CDN in front of the
+instance does not keep them, and casting a video to a television from the page does not work, while
+mirroring the screen does. They are removed with the photo: when
 whoever may deletes it, or the event, the guest's reply or the host's account goes.
 
 An Android motion photo (Google's, the older MicroVideo, or Samsung's) carries a few seconds of
@@ -625,6 +650,7 @@ runs.
 | `RATE_LIMIT_SIGN_IN` | `10/15m` | Signing in, and everything else that checks a password (changing it, deleting an account), starting a Google or GitHub sign-in, signing in with a passkey, and opening a co-host link. |
 | `RATE_LIMIT_PASSWORD_RESET` | `10/1h` | Asking for a password reset link, and setting the new password. |
 | `RATE_LIMIT_MAIL` | `10/1h` | Every request that sends an account email: signing up with mail on, asking for the verification email again, changing an email, asking for a password reset, asking for a sign-in link, and the operator's emailed host invitations. Also each announcement a host emails to guests, counted once however many guests it reaches; each Send of an invitation from an invite list, and each "Send to everyone not yet sent", counted once however many it reaches; and each code sent to a guest to prove their email, and each ask for a code on an invite-only event's locked page, whether or not the address is on its invite list (so the answer never tells). |
+| `RATE_LIMIT_CONFIRMATION` | `60/1h` | Emails confirming guests' replies (0.9). Generous, since a party often shares one address. Past it a reply is still taken, and only its email is not sent. |
 | `RATE_LIMIT_COMMENT` | `30/10m` | Posting a comment on an event page, and deleting one, by a guest or a host; and writing, changing or removing an album item's caption (0.8). This also bounds the emails that tell hosts about comments. |
 | `RATE_LIMIT_REPORT` | `5/1h` | Sending a report about an event page. This also bounds the emails that tell you about reports. |
 | `RATE_LIMIT_VOTE` | `600/10m` | Giving, moving or taking back a vote in an album. 600 in ten minutes, since a party often shares one address: forty guests at a venue voting in four awards pass 120. |

@@ -119,7 +119,7 @@ export async function albumFor(event: EventWithHost, viewer: AlbumViewer, locale
     // to its uploader and the hosts alone, whose pages refresh until it is made (media part review).
     if (each.kind === "photo") {
       const live = { motion: each.live ? motionUrl(each.id) : null, motionPending: each.motionPending && seesProcessing(viewer, each) };
-      return { ...base, ...details, ...live, kind: "photo", thumb: photoUrl(each.id, "thumb"), large: photoUrl(each.id, "large"), width: each.width ?? 0, height: each.height ?? 0 };
+      return { ...base, ...details, ...live, kind: "photo", thumb: photoUrl(each.id, "thumb"), large: photoUrl(each.id, "large"), download: photoUrl(each.id, each.fullSize ? "full" : "large"), width: each.width ?? 0, height: each.height ?? 0 };
     }
     // A video (M7 ticket 07): processing or failed shows as such, a failure by the reason the tile
     // names and never the processor's text; ready shows its files.

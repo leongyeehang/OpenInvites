@@ -1,7 +1,7 @@
 import type { EventState } from "@/events/repository";
-import { MIN_FREE_BYTES } from "@/lib/sizes";
 import type { Approval } from "@/rsvps/admission";
 import type { SavedStatus } from "@/rsvps/form";
+import { storageRoom } from "@/storage/room";
 import { withoutUnseen } from "./exif";
 
 // The photo album (M4 ticket 11): from the event's start, its guests whose replies the host has
@@ -106,23 +106,9 @@ export function parseCaption(posted: string): { ok: true; caption: string | null
 // and the limit that was hit (places, or bytes).
 export type Room = { ok: true } | { ok: false; error: "tooMany" | "albumFull" | "albumStorageFull" | "siteFull" | "diskFull"; left: number; limit: number };
 
-// The site's room for one more upload of `adding` bytes (M7 ticket 02), checked for every upload,
-// a host's picture included: within Storage for the site, and, on local disk, with a gigabyte
-// still free afterwards (MIN_FREE_BYTES), since a full disk stops the whole site. A disk the app
-// cannot see (S3) never refuses. Exactly full is allowed.
-export function storageRoom(
-  held: { siteBytes: number; freeBytes: number | undefined },
-  adding: number,
-  maxSiteBytes: number,
-): { ok: true } | { ok: false; error: "siteFull" | "diskFull"; limit: number } {
-  if (held.siteBytes + adding > maxSiteBytes) return { ok: false, error: "siteFull", limit: maxSiteBytes };
-  if (held.freeBytes !== undefined && held.freeBytes - adding < MIN_FREE_BYTES) return { ok: false, error: "diskFull", limit: MIN_FREE_BYTES };
-  return { ok: true };
-}
-
 // How many of `adding` items an album holding `held` takes: all of them, or none when they would
 // take it past a limit, which is said as the refusal, in this order: too many at once, the
-// album's places (M4 ticket 11), its storage (Storage per event), then the site's (storageRoom).
+// album's places (M4 ticket 11), its storage (Storage per event), then the site's (storage/room.ts).
 export function albumRoom(
   held: { items: number; bytes: number; siteBytes: number; freeBytes: number | undefined },
   adding: { items: number; bytes: number },

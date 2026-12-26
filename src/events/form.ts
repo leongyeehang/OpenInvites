@@ -26,6 +26,7 @@ export type EventInput = {
   verifyEmail: boolean;
   notifyOnRsvp: boolean;
   remindersEnabled: boolean;
+  followUpEnabled: boolean;
   notifyOnComment: boolean;
   albumVisibility: AlbumVisibility;
   albumApprovalRequired: boolean;
@@ -62,6 +63,7 @@ export type EventFormFields = {
   verifyEmail: boolean;
   notifyOnRsvp: boolean;
   remindersEnabled: boolean;
+  followUpEnabled: boolean;
   notifyOnComment: boolean;
   albumVisibility: string;
   albumApprovalRequired: boolean;
@@ -198,6 +200,7 @@ export function parseEventSettings(fields: SettingsFields): { ok: true; settings
       verifyEmail: fields.verifyEmail,
       notifyOnRsvp: fields.notifyOnRsvp,
       remindersEnabled: fields.remindersEnabled,
+      followUpEnabled: fields.followUpEnabled,
       notifyOnComment: fields.notifyOnComment,
       albumVisibility,
       albumApprovalRequired: fields.albumApprovalRequired,

@@ -128,7 +128,7 @@ describe("atLimit", () => {
 
 describe("DEFAULT_LIMITS", () => {
   it("is 50 events per host, 500 replies per event, 300 items per album, events kept a year, 40 MB photos, 750 MB and 15 min videos, 50 GB per event and per site, reminders after 60 days", () => {
-    expect(DEFAULT_LIMITS).toEqual({ maxEventsPerHost: 50, maxRsvpsPerEvent: 500, maxPhotosPerEvent: 300, retentionDays: 365, ...M7 });
+    expect(DEFAULT_LIMITS).toEqual({ maxEventsPerHost: 50, maxRsvpsPerEvent: 500, maxPhotosPerEvent: 300, retentionDays: null, ...M7 });
   });
 
   it("reads the items an album may hold, naming that field when it is out of range (M4 ticket 11)", () => {

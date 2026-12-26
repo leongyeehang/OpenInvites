@@ -30,6 +30,7 @@ export type EditorMenu = {
   // What this host's role may do (hosts/role.ts): a co-host has no Hosts, Invites or Delete.
   hosts: boolean;
   invites: boolean;
+  wall: boolean;
   duplicate: boolean;
   deletable: boolean;
   rsvps: number;
@@ -156,6 +157,7 @@ function MoreSheet({ menu }: { menu: EditorMenu }) {
     ...(menu.hosts ? ([[`${base}/hosts`, manage("hosts")]] as [string, string][]) : []),
     ...(menu.invites ? ([[`${base}/invites`, manage("invites")]] as [string, string][]) : []),
     [`${base}/announcements`, manage("announcements")],
+    ...(menu.wall ? ([[`${base}/wall`, manage("wall")]] as [string, string][]) : []),
   ];
   return (
     <EditorSheet open={sheet === "more"} onOpenChange={(open) => openSheet(open ? "more" : null)} title={t("more")} tall>

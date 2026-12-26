@@ -413,6 +413,16 @@ export function SettingsSheet({
                 {emailField === "none" && <FieldDescription id={`${id}-reminders-hint`}>{t("askEmailHint")}</FieldDescription>}
               </FieldContent>
             </Field>
+            {/* Only where there is an album to send them to; the form posts every field on every change,
+                so with none it posts the choice as it was. */}
+            {features.album ? (
+              <Field orientation="horizontal">
+                <Checkbox id={`${id}-follow-up`} name="followUpEnabled" defaultChecked={settings.followUpEnabled} />
+                <FieldLabel htmlFor={`${id}-follow-up`}>{t("followUpEnabled")}</FieldLabel>
+              </Field>
+            ) : (
+              settings.followUpEnabled && <input type="hidden" name="followUpEnabled" value="on" />
+            )}
             <Field orientation="horizontal">
               <Checkbox id={`${id}-comment-mail`} name="notifyOnComment" defaultChecked={settings.notifyOnComment} />
               <FieldLabel htmlFor={`${id}-comment-mail`}>{t("notifyOnComment")}</FieldLabel>

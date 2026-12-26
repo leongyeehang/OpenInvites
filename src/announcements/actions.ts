@@ -3,13 +3,16 @@
 import { getTranslations } from "next-intl/server";
 import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
+import { after } from "next/server";
 import { requireHost } from "@/auth/session";
 import { findHostEvent } from "@/events/repository";
 import { can } from "@/hosts/role";
 import type { FormState } from "@/lib/form-state";
 import { isUuid } from "@/lib/uuid";
 import { isMailConfigured } from "@/mail/config";
-import { queueGuestMail } from "@/mail/queue-guest-mail";
+import { guestMails } from "@/mail/guest-mail";
+import { queueMail } from "@/mail/outbox";
+import { kickMailWorker } from "@/mail/worker";
 import { consume } from "@/rate-limit/rate-limit";
 import { recipients } from "@/rsvps/audience";
 import { listMailableRsvps } from "@/rsvps/repository";
@@ -39,17 +42,14 @@ export async function postAnnouncementAction(eventId: string, _: FormState, form
   const guests = mail ? recipients(await listMailableRsvps(event.id), parsed.announcement.audience) : [];
   if (guests.length > 0 && !(await consume("mail", await headers())).allowed) return { error: t("errors.tooFast") };
 
-  const posted = await createAnnouncement(event.id, parsed.announcement);
-  if (!posted) return { error: t("errors.tooMany") };
   // The host's words as written, under a subject and above a footer in the language each guest
-  // replied in (spec, "Guest mail"). A failure to queue is logged, and the post stands.
+  // replied in (spec, "Guest mail"), queued with the post, or neither.
   const values = { title: event.title };
-  await queueGuestMail(
-    event,
-    guests,
-    (_, theirs) => ({ subject: theirs("Mail.announcement.subject", values), body: posted.body }),
-    "an announcement to",
-  );
+  const posted = await createAnnouncement(event.id, parsed.announcement, async ({ body }, tx) => {
+    await queueMail(await guestMails(event, guests, (_, theirs) => ({ subject: theirs("Mail.announcement.subject", values), body }), "announcement"), tx);
+  });
+  if (!posted) return { error: t("errors.tooMany") };
+  if (guests.length > 0) after(kickMailWorker);
   revalidatePath(`/events/${event.id}/announcements`);
   return { success: mail ? t("sent", { count: guests.length }) : t("postedNoMail") };
 }

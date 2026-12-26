@@ -74,7 +74,7 @@ async function remind(id: string, now: Date): Promise<void> {
 
     const rsvps = await listMailableRsvps(claimed.id, tx);
     const mails = await Promise.all(
-      due.map((kind) => guestMails(claimed, recipients(rsvps, [REMINDERS[kind].status]), (guest, t) => reminder(kind, claimed, guest, t))),
+      due.map((kind) => guestMails(claimed, recipients(rsvps, [REMINDERS[kind].status]), (guest, t) => reminder(kind, claimed, guest, t), "reminder")),
     );
     await queueMail(mails.flat(), tx);
     await tx

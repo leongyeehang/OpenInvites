@@ -47,9 +47,13 @@ const drawn = (heading: Locator) =>
 // The Home page card's form.
 const homeForm = (page: Page) => page.locator("form").filter({ has: page.getByLabel("Welcome line") });
 
+// Returns once the server has answered: a "Saved." still shown from the save before says nothing of
+// this one.
 async function save(page: Page) {
   const form = homeForm(page);
+  const answered = page.waitForResponse((response) => response.request().method() === "POST" && "next-action" in response.request().headers());
   await form.getByRole("button", { name: "Save" }).click();
+  await answered;
   return form;
 }
 

@@ -3,13 +3,17 @@
 import { getTranslations } from "next-intl/server";
 import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
+import { after } from "next/server";
 import { requireHost, type Host } from "@/auth/session";
+import { getDb } from "@/db/client";
 import { findHostEvent, setLettersEnabled, type HostEvent } from "@/events/repository";
 import { can } from "@/hosts/role";
 import type { FormState } from "@/lib/form-state";
 import { isUuid } from "@/lib/uuid";
 import { isMailConfigured } from "@/mail/config";
-import { queueGuestMail } from "@/mail/queue-guest-mail";
+import { guestMails } from "@/mail/guest-mail";
+import { queueMail } from "@/mail/outbox";
+import { kickMailWorker } from "@/mail/worker";
 import { consume } from "@/rate-limit/rate-limit";
 import { invitationMail } from "./invitation-mail";
 import { MAX_INVITES, parseInvite, parseInviteLines, parseLetter } from "./invite";
@@ -95,17 +99,20 @@ export async function setLettersEnabledAction(eventId: string, on: boolean): Pro
   revalidateInvites(event.id);
 }
 
-// The invitations just marked as sent, queued in the event's language, which the host writes the
-// letters in, each ending with the invitation's footer and its stop link (M6 spec, "The invitation
-// email"). The host who sends them is the one who invited the guest.
-async function mailInvitations(event: HostEvent, host: Host, sent: SentInvite[]): Promise<void> {
-  await queueGuestMail(
-    event,
-    sent.map((invite) => ({ ...invite, locale: event.locale })),
-    (invite, t) => invitationMail(event, invite, host.name, t),
-    "the invitations to",
-    "Mail.invitationFooter",
-  );
+// Marks the invitations as sent and queues them, in one transaction, so none is ever marked that
+// was not queued. Each is in the event's language, which the host writes the letters in, and ends
+// with the invitation's footer and its stop link (M6 spec, "The invitation email"). The host who
+// sends them is the one who invited the guest. One the mail server will not take is said later, on
+// this page (mail/failed.ts).
+async function sendInvitations(event: HostEvent, host: Host, ids: string[], options?: { unsentOnly: boolean }): Promise<SentInvite[]> {
+  const sent = await getDb().transaction(async (tx) => {
+    const marked = await markInvitesSent(event.id, ids, new Date(), options, tx);
+    const guests = marked.map((invite) => ({ ...invite, locale: event.locale }));
+    await queueMail(await guestMails(event, guests, (invite, t) => invitationMail(event, invite, host.name, t), "invitation"), tx);
+    return marked;
+  });
+  if (sent.length > 0) after(kickMailWorker);
+  return sent;
 }
 
 // The invitation emailed to one guest, from the Send on their row, or again from Send again
@@ -122,9 +129,8 @@ export async function sendInviteAction(eventId: string, id: string): Promise<For
   if (!(await findInviteById(event.id, id))) return { error: t("errors.inviteGone") };
 
   if (!(await consume("mail", await headers())).allowed) return { error: t("errors.tooFast") };
-  const [sent] = await markInvitesSent(event.id, [id], new Date());
+  const [sent] = await sendInvitations(event, host, [id]);
   if (!sent) return { error: t("errors.noMail") };
-  await mailInvitations(event, host, [sent]);
   revalidateInvites(event.id);
   return { success: t("sent", { name: sent.name }) };
 }
@@ -143,13 +149,12 @@ export async function sendUnsentInvitesAction(eventId: string): Promise<FormStat
   const unsent = await listUnsentInvites(event.id);
   if (unsent.length === 0) return { success: t("sentCount", { count: 0 }) };
   if (!(await consume("mail", await headers())).allowed) return { error: t("errors.tooFast") };
-  const sent = await markInvitesSent(
-    event.id,
+  const sent = await sendInvitations(
+    event,
+    host,
     unsent.map((each) => each.id),
-    new Date(),
     { unsentOnly: true },
   );
-  await mailInvitations(event, host, sent);
   revalidateInvites(event.id);
   return { success: t("sentCount", { count: sent.length }) };
 }

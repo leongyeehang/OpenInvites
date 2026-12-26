@@ -341,10 +341,10 @@
       "maxSiteStorageGb": "本站的存储空间（GB）",
       "maxSiteStorageGbHint": "所有相册和所有主办人的图片合计最多可占用的空间。本站已满，或磁盘剩余空间不足 1 GB 时，上传会被拒绝。",
       "retentionDays": "活动保留天数",
-      "retentionDaysHint": "活动结束后保留的天数，可填 30 到 3,650。到期后，活动连同宾客名单和其他所有相关内容都会被删除。删除前 30 天会提醒活动的主办人，提醒后至少过 30 天才会删除。",
+      "retentionDaysHint": "活动结束后保留的天数，可填 30 到 3,650。到期后，活动连同宾客名单、相册和其他所有相关内容都会被删除。删除前 30 天会提醒活动的主办人，提醒后至少过 30 天才会删除。",
       "keepForever": "永久保留",
       "albumReminderDefaultDays": "活动结束多少天后提醒主办人处理相册",
-      "albumReminderDefaultDaysHint": "活动结束后过多少天提醒主办人清空或保留相册。新活动以此为默认值，主办人可为自己的活动更改。不会自动删除任何内容。",
+      "albumReminderDefaultDaysHint": "活动结束后过多少天提醒主办人清空或保留相册。新活动以此为默认值，主办人可为自己的活动更改。提醒本身不会删除任何内容。",
       "remindNever": "从不",
       "submit": "保存",
       "saved": "已保存。",
@@ -372,6 +372,12 @@
       "videosNoFfmpeg": "本服务器没有可用的 ffmpeg，因此无论这里如何设置，视频功能都保持关闭。",
       "submit": "保存",
       "saved": "已保存。"
+    },
+    "mail": {
+      "title": "未能发出的邮件",
+      "description": "{count, plural, other {有 # 封邮件}}试了大半天仍未能发出。每封会在失败一个月后删除。",
+      "lastError": "邮件服务器最近一次的回应：{error}",
+      "retry": "全部重试"
     },
     "storage": {
       "title": "存储空间",
@@ -561,11 +567,11 @@
     },
     "retentionWarning": {
       "subject": "“{title}”将于 {date} 删除",
-      "body": "“{title}”将于 {date} 删除，宾客名单和其他所有相关内容也会一并删除。\n\n本站的活动会在结束 {days, plural, other {# 天}}后删除，这是本站对所有活动的规定。\n\n如果想保留活动详情以后再用，请在删除前打开活动，选择“复制活动”。副本会保留详情、外观、问题和设置，但不包括宾客。记得给副本设定新的日期。\n\n你的活动：\n{url}"
+      "body": "“{title}”将于 {date} 删除，宾客名单、相册和其他所有相关内容也会一并删除。\n\n本站的活动会在结束 {days, plural, other {# 天}}后删除，这是本站对所有活动的规定。\n\n如果想保留活动详情以后再用，请在删除前打开活动，选择“复制活动”。副本会保留详情、外观、问题和设置，但不包括宾客。记得给副本设定新的日期。\n\n如果想保留照片和视频，请在活动设置中选择“下载相册”。宾客名单可以在名单页面下载。\n\n你的活动：\n{url}"
     },
     "albumReminder": {
       "subject": "“{title}”的相册：清空还是保留？",
-      "body": "你曾要求在“{title}”结束 {days, plural, other {# 天}}后提醒你处理相册。相册里有 {photos, plural, other {# 张照片}}和 {videos, plural, other {# 个视频}}（{size}）。\n\n系统不会自行删除任何内容：打开活动，选择“清空相册”释放空间，或选择“保留”。\n\n你的活动：\n{url}\n\n要停止这类提醒，请在活动设置的“提醒我处理相册”下选择“从不”。"
+      "body": "你曾要求在“{title}”结束 {days, plural, other {# 天}}后提醒你处理相册。相册里有 {photos, plural, other {# 张照片}}和 {videos, plural, other {# 个视频}}（{size}）。\n\n这次提醒不会删除任何内容。打开活动，选择“清空相册”释放空间，或选择“保留”。\n\n你的活动：\n{url}\n\n要停止这类提醒，请在活动设置的“提醒我处理相册”下选择“从不”。"
     },
     "albumCleared": {
       "subject": "本站运营者清空了“{title}”的相册",
@@ -574,6 +580,18 @@
     "dateSet": {
       "subject": "日期已确定：{title}",
       "body": "{name}，你好：\n\n主办人已为「{title}」选定日期：{when}。\n\n告诉主办人你能否参加：\n{url}"
+    },
+    "confirmation": {
+      "subject": "{state, select, pending {你对“{title}”的回复正在等主办人批准} waitlisted {你在“{title}”的候补名单上} going {你将参加“{title}”} other {你对“{title}”的回复是待定}}",
+      "body": "{name}，你好：\n\n{state, select, pending {你对“{title}”的回复正在等主办人批准。批准后你会收到邮件。} waitlisted {你在“{title}”的候补名单上。如果有空位，你会收到邮件。} going {你将参加“{title}”。} other {你对“{title}”的回复是待定。}}{plusOnes, plural, =0 {} other {你另外带 # 位同伴。}}{dated, select, yes {\n\n时间：{when}{located, select, yes {\n地点：{location}} other {}}} other {{located, select, yes {\n\n地点：{location}} other {}}}}\n\n下面是你的专属链接。在任何设备上都能用它打开活动、更改回复，请不要转发给别人：\n{url}"
+    },
+    "followUp": {
+      "subject": "“{title}”的照片",
+      "body": "感谢你来参加“{title}”。\n\n{items, plural, =0 {相册已经开放，还没有人添加内容。如果你拍了照片或视频，欢迎第一个添加：} other {相册里有 # 张照片和视频。来看看，也添上你拍的：}}\n{url}"
+    },
+    "planChanged": {
+      "subject": "{changed, select, when {时间有变} where {地点有变} other {时间和地点有变}}：{title}",
+      "body": "主办人更改了“{title}”的{changed, select, when {时间} where {地点} other {时间和地点}}。\n\n{changed, select, where {时间不变：{when}} other {新时间：{when}\n原来是：{whenBefore}}}{changed, select, when {{located, select, yes {\n\n地点不变：{location}} other {}}} other {\n\n新地点：{located, select, yes {{location}} other {暂未确定}}{locatedBefore, select, yes {\n原来是：{locationBefore}} other {}}}}\n\n查看活动，如有需要可以更改你的回复：\n{url}"
     },
     "invitation": {
       "subject": "{host} 邀请你参加“{title}”",
@@ -670,6 +688,7 @@
       },
       "notifyOnRsvp": "有宾客回复时给主办人发邮件",
       "remindersEnabled": "发邮件提醒宾客（提前一周提醒待定的宾客，提前一天提醒参加的宾客）",
+      "followUpEnabled": "活动结束后的早上发邮件感谢宾客，并附上相册链接（发给参加的宾客）",
       "askEmailHint": "只有你在回复表单中请宾客留下邮箱，宾客才会收到邮件。",
       "notifyOnComment": "有宾客留言时给主办人发邮件",
       "questions": "问题",
@@ -771,13 +790,14 @@
       "deleteConfirm": "确认删除",
       "share": "分享",
       "announcements": "公告",
+      "wall": "照片墙",
       "hosts": "主办人",
       "coHost": "共同主办人",
       "leave": "退出这个活动"
     },
     "album": {
       "remind": "提醒我处理相册",
-      "remindHint": "到那天，这里和邮件都会提醒你清空相册或保留它。系统不会自行删除任何内容。",
+      "remindHint": "到那天，这里和邮件都会提醒你清空相册或保留它。提醒本身不会删除任何内容。",
       "days": "活动结束 {count, plural, other {# 天}}后",
       "never": "从不",
       "empty": "清空相册",
@@ -786,7 +806,19 @@
       "emptyConfirm": "删除",
       "cancel": "算了",
       "noticeText": "相册里有 {photos, plural, other {# 张照片}}和 {videos, plural, other {# 个视频}}（{size}）。清空相册，或保留它。",
-      "keep": "保留"
+      "keep": "保留",
+      "download": "下载相册",
+      "downloadHint": "所有照片和视频打包成一个 ZIP 文件，照片为原尺寸。0.9 版之前添加的照片最大为 2048 像素。",
+      "waitingFolder": "等待批准"
+    },
+    "planChange": {
+      "text": "宾客知道的还是{changed, select, when {原来的时间} where {原来的地点} other {原来的时间和地点}}。",
+      "email": "给 {count, plural, other {# 位宾客}}发邮件",
+      "unreachable": "{count, plural, other {有 # 位宾客无法从这里发邮件通知，请你自己发消息告诉对方。}}",
+      "copy": "复制消息",
+      "copied": "已复制",
+      "dismiss": "他们已经知道了",
+      "tooFast": "操作太频繁了，请稍后再试。"
     },
     "verify": {
       "title": "请先验证邮箱",
@@ -1518,10 +1550,15 @@
     "saved": "已保存。",
     "remove": "移除",
     "removeTitle": "要移除 {name} 吗？",
-    "removeText": "对方的回复会被删除，修改链接也会失效。此操作无法撤销。",
+    "removeText": "对方的回复、留言，以及添加的所有照片和视频都会被删除，修改链接也会失效。此操作无法撤销。",
     "cancel": "取消",
     "confirmRemove": "移除宾客",
     "live": "宾客回复时，这份名单会自动更新。",
+    "export": {
+      "download": "下载为表格",
+      "plusOneNames": "同伴姓名",
+      "replied": "回复时间"
+    },
     "errors": {
       "notFound": "这个活动已经不存在了。",
       "statusInvalid": "请选择“参加”“待定”或“无法参加”。",
@@ -1535,6 +1572,24 @@
       "phoneRequired": "宾客需要有电话号码。",
       "phoneInvalid": "请输入 5 到 20 位的电话号码。"
     }
+  },
+  "FailedMail": {
+    "text": "{count, plural, other {有 # 封邮件}}试了大半天仍未能发出。",
+    "item": "“{subject}”，收件人：{addresses}",
+    "retry": "重试",
+    "dismiss": "忽略",
+    "retrying": "正在重试。",
+    "tooFast": "操作太频繁了，请稍后再试。"
+  },
+  "Wall": {
+    "title": "照片墙",
+    "heading": "照片墙：{title}",
+    "scan": "扫码添加你的照片",
+    "empty": "宾客添加照片后，会显示在这里。",
+    "photo": "相册里的一张照片",
+    "fullScreen": "全屏",
+    "leaveFullScreen": "退出全屏",
+    "close": "返回活动"
   },
   "Invites": {
     "title": "专属邀请",
@@ -1746,6 +1801,7 @@
     "change": "更改回复",
     "edit": "修改详情",
     "remove": "撤回我的回复",
+    "removeItems": "{count, plural, other {你添加到相册的 # 张照片和视频也会一并删除。}}要撤回你的回复吗？",
     "sheet": {
       "title": "你的回复",
       "close": "关闭"

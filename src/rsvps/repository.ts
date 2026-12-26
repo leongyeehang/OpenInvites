@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray, isNull, lt, ne, sql } from "drizzle-orm";
+import { and, asc, count, eq, inArray, isNull, lt, ne, sql } from "drizzle-orm";
 import { cache } from "react";
 import { getDb, type Db } from "@/db/client";
 import { emailCode, event, invite, photo, rsvp } from "@/db/schema";
@@ -11,7 +11,9 @@ import { queueMail } from "@/mail/outbox";
 import { admit, hostStatus, promotedSince, waitlistedSince, type Approval } from "./admission";
 import { approvalMail } from "./approval-mail";
 import { approvalAudience, recipients } from "./audience";
+import { confirmationMail, confirmsReply } from "./confirmation";
 import { countRsvps, type RsvpCounts, type StatusTally } from "./counts";
+import { editLinkOf } from "./edit-link";
 import { chosenStatus, type RsvpInput, type RsvpStatus, type SavedStatus } from "./form";
 import { repliesAtLimit } from "./limit";
 import { inviteEmailAfterHostEdit, planHostEdit, planRsvp } from "./plan";
@@ -22,6 +24,8 @@ import { promotable } from "./waitlist";
 import { generateInviteToken, inviteFromRsvp, invitesNewReply } from "@/invites/invite";
 import { findInviteByMailToken, stopInviteMail } from "@/invites/repository";
 import { blankVoterEmail, findVoterByMailToken } from "@/polls/repository";
+import type { Answer } from "@/questions/answers";
+import { saveAnswers } from "@/questions/repository";
 
 export type Rsvp = typeof rsvp.$inferSelect;
 
@@ -161,7 +165,7 @@ export async function promoteWaitlist(locked: LockedEvent, tx: Db, now: Date): P
 async function queuePromotionMail(locked: LockedEvent, promoted: Rsvp[], tx: Db): Promise<boolean> {
   const guests = isMailConfigured() ? recipients(promoted, ["going"]) : [];
   if (guests.length === 0) return false;
-  await queueMail(await guestMails(locked, guests, (guest, t) => promotionMail(locked, guest, t)), tx);
+  await queueMail(await guestMails(locked, guests, (guest, t) => promotionMail(locked, guest, t), "promotion"), tx);
   return true;
 }
 
@@ -202,17 +206,25 @@ export type SaveOutcome =
 // fresh token, tied to it both ways, while it keeps its own edit token. Its guest passed the gate
 // just before the host turned invite-only on, or is the host, so the reply is not refused; without
 // the invite, its guest would be locked out of the reply they had just made.
+//
+// `alongside` is what is written with the reply or not at all: the guest's answers to the host's
+// questions, and, when the caller allows it, the email that confirms the reply (confirmation.ts).
+// The guest's device learns its edit token only once the save has succeeded, so a reply half saved
+// would be one its guest could never open, and answering again would make a second.
 export async function saveRsvp(
   eventId: string,
   input: RsvpInput & { locale: Locale },
   mine: MyRsvp | undefined,
   proven = false,
   throughInvite?: { id: string },
+  alongside: { answers: Answer[]; confirm: boolean } = { answers: [], confirm: false },
 ): Promise<SaveOutcome> {
   const now = new Date();
   return getDb().transaction(async (tx) => {
     const locked = await lockEvent(tx, eventId);
-    if (!locked) return { refused: "closed" };
+    // The event may have been called off while this waited for its lock: a guest is never told they
+    // are going to it after everyone else was told it is cancelled.
+    if (!locked || !acceptsRsvps(locked.state)) return { refused: "closed" };
     const current = mine && (await lockRsvp(tx, eventId, mine.rsvp.id));
     const invited = !current && throughInvite ? await lockOpenInvite(tx, eventId, throughInvite.id) : undefined;
     if (!current && throughInvite && !invited) return { refused: "closed" };
@@ -273,16 +285,26 @@ export async function saveRsvp(
       }
     }
 
+    await saveAnswers(eventId, written.rsvp.id, alongside.answers, tx);
+
     const { promoted, mailed } = await promoteWaitlist(locked, tx, now);
     const saved = promoted.find((each) => each.id === written.rsvp.id) ?? written.rsvp;
+    const confirmed = alongside.confirm && confirmsReply(input, current) && (await queueConfirmation(locked, { ...written, rsvp: saved }, tx));
     return {
       saved: { ...written, rsvp: saved },
       written: written.rsvp,
       previous: current,
       waitlistPosition: await findWaitlistPosition(saved, tx),
-      mailed,
+      mailed: mailed || confirmed,
     };
   });
+}
+
+async function queueConfirmation(locked: LockedEvent, mine: MyRsvp, tx: Db): Promise<boolean> {
+  const { email, mailToken, locale } = mine.rsvp;
+  if (!isMailConfigured() || !email || !mailToken) return false;
+  await queueMail(await guestMails(locked, [{ email, mailToken, locale }], (_, t) => confirmationMail(locked, mine.rsvp, editLinkOf(mine), t), "confirmation"), tx);
+  return true;
 }
 
 // The guest list as the host reads it (spec, story 52): everything a host needs to plan. Never
@@ -482,7 +504,7 @@ async function queueApprovalMail(locked: LockedEvent, approved: Rsvp, tx: Db): P
   const guests = isMailConfigured() ? approvalAudience([approved]) : [];
   if (guests.length === 0) return false;
   const position = await findWaitlistPosition(approved, tx);
-  await queueMail(await guestMails(locked, guests, (guest, t) => approvalMail(locked, guest, position, t)), tx);
+  await queueMail(await guestMails(locked, guests, (guest, t) => approvalMail(locked, guest, position, t), "approval"), tx);
   return true;
 }
 
@@ -498,6 +520,12 @@ export async function declineRsvp(eventId: string, id: string): Promise<HostChan
     const [current] = await tx.update(rsvp).set({ approval: "declined" }).where(eq(rsvp.id, id)).returning();
     return { previous, current, mailed: false };
   });
+}
+
+// How many photos and videos a guest has added to the album, which go with their reply (deleteRsvp).
+export async function countItemsOf(rsvpId: string): Promise<number> {
+  const [{ items }] = await getDb().select({ items: count() }).from(photo).where(eq(photo.rsvpId, rsvpId));
+  return items;
 }
 
 // Scoped to the event, so neither a stale cookie nor another host's page can reach an RSVP. Through
@@ -535,13 +563,24 @@ export async function deleteRsvp(eventId: string, id: string, by: "guest" | "hos
 // The RSVPs of one event as mail to its guests needs them, in the order they replied: who is told
 // is decided by the caller (audience.ts), from the status and the approval, the mail is written in
 // each guest's language, and a reminder repeats their reply. The reminders read them inside their
-// own transaction.
-export type MailableRsvp = Pick<Rsvp, "status" | "approval" | "plusOnes" | "email" | "mailToken" | "locale">;
+// own transaction. A guest invited by name comes with their invite's token, whose link opens the
+// event as them on any device; every other's edit token is kept only as a hash.
+export type MailableRsvp = Pick<Rsvp, "status" | "approval" | "plusOnes" | "email" | "mailToken" | "locale" | "repliedAt"> & { inviteToken: string | null };
 
 export async function listMailableRsvps(eventId: string, db: Db = getDb()): Promise<MailableRsvp[]> {
   return db
-    .select({ status: rsvp.status, approval: rsvp.approval, plusOnes: rsvp.plusOnes, email: rsvp.email, mailToken: rsvp.mailToken, locale: rsvp.locale })
+    .select({
+      status: rsvp.status,
+      approval: rsvp.approval,
+      plusOnes: rsvp.plusOnes,
+      email: rsvp.email,
+      mailToken: rsvp.mailToken,
+      locale: rsvp.locale,
+      repliedAt: rsvp.repliedAt,
+      inviteToken: invite.token,
+    })
     .from(rsvp)
+    .leftJoin(invite, eq(invite.id, rsvp.inviteId))
     .where(eq(rsvp.eventId, eventId))
     .orderBy(asc(rsvp.repliedAt));
 }
