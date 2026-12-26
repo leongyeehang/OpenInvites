@@ -4,6 +4,7 @@ import { getLocale, getTranslations } from "next-intl/server";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { after } from "next/server";
+import { copyBring } from "@/bring";
 import { requireHost } from "@/auth/session";
 import { can } from "@/hosts/role";
 import type { FormState } from "@/lib/form-state";
@@ -13,6 +14,7 @@ import { queueCancellationMail } from "@/rsvps/notify-cancellation";
 import { copyPicture } from "@/uploads/copy";
 import { findEventUpload } from "@/uploads/repository";
 import { copyAwards } from "@/voting";
+import { tellWebhooks } from "@/webhooks";
 import { duplicateInput } from "./duplicate";
 import { eventsOwnedAtLimit } from "./limit";
 import { cancelEvent, createEvent, CUSTOM_SLUG_TAKEN, deleteEvent, findHostEvent, resetEventLink, setCustomSlug } from "./repository";
@@ -22,7 +24,10 @@ export async function cancelEventAction(id: string): Promise<void> {
   const host = await requireHost();
   const event = await findHostEvent(host.id, id);
   const cancelled = event && can(event.role, "cancel") ? await cancelEvent(host.id, id, queueCancellationMail) : undefined;
-  if (cancelled) after(kickMailWorker);
+  if (cancelled) {
+    after(kickMailWorker);
+    await tellWebhooks(id, "event.cancelled");
+  }
   revalidatePath(`/events/${id}`);
   redirect(`/events/${id}`);
 }
@@ -77,7 +82,7 @@ function refreshLinkPages(before: { id: string; slug: string; customSlug: string
 }
 
 // A new draft with the same details, look, questions, settings and picture, and the album vote's
-// awards (M8 ticket 10), owned by the host who asks, who is taken to its manage page, which names
+// awards (M8 ticket 10) and bring list, owned by the host who asks, who is taken to its manage page, which names
 // the event it came from. A host at the operator's limit is told so instead.
 export async function duplicateEventAction(id: string): Promise<FormState> {
   const host = await requireHost();
@@ -94,6 +99,7 @@ export async function duplicateEventAction(id: string): Promise<FormState> {
     const picture = await findEventUpload(id);
     if (picture) await copyPicture(picture, host.id, created.id);
     await copyAwards(id, created.id);
+    await copyBring(id, created.id);
   } catch (error) {
     // Nothing half-made is left in the host's dashboard; the host can try again.
     await deleteEvent(host.id, created.id);

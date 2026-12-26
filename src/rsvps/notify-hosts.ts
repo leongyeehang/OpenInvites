@@ -6,9 +6,19 @@ import { baseUrl } from "@/instance/env";
 import { isMailConfigured } from "@/mail/config";
 import { queueMail } from "@/mail/outbox";
 import { kickMailWorker } from "@/mail/worker";
+import { tellWebhooks } from "@/webhooks";
 import type { Approval } from "./admission";
 import type { SavedStatus } from "./form";
 import { rsvpNotice } from "./notice";
+
+// Webhooks hear of a change the hosts' email leaves out, such as one more plus-one.
+async function tellOfRsvp(eventId: string, previous: RsvpShown | undefined, stands: RsvpShown | undefined): Promise<void> {
+  if (!stands) {
+    if (previous) await tellWebhooks(eventId, "reply.removed", { reply: previous });
+  } else if (!previous || (["name", "status", "approval", "plusOnes"] as const).some((key) => previous[key] !== stands[key])) {
+    await tellWebhooks(eventId, "reply.saved", { reply: stands, previous });
+  }
+}
 
 // What the hosts' email says of an RSVP, and whether it waits for their approval.
 type RsvpShown = { name: string; status: SavedStatus; approval: Approval; plusOnes: number };
@@ -18,11 +28,15 @@ type RsvpShown = { name: string; status: SavedStatus; approval: Approval; plusOn
 // the instance has mail (spec, "Host notifications"). The mail is in the event's language: the
 // request queueing it is a guest's, or one host's on behalf of them all. It never throws: the RSVP
 // is already saved, and a failure here must not tell the guest otherwise, so it is logged instead.
+// The webhooks are told of any change at all, and of the RSVP as it `stands`, which is not what was
+// written when that opened a place on the waitlist for the same guest.
 export async function notifyHostsOfRsvp(
   event: Pick<Event, "id" | "title" | "notifyOnRsvp" | "locale">,
   previous: RsvpShown | undefined,
   current: RsvpShown | undefined,
+  stands: RsvpShown | undefined = current,
 ): Promise<void> {
+  await tellOfRsvp(event.id, previous, stands);
   const notice = rsvpNotice(previous ?? null, current ?? null);
   const rsvp = current ?? previous;
   if (!notice || !rsvp || !event.notifyOnRsvp || !isMailConfigured()) return;

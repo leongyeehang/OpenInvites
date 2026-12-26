@@ -1,6 +1,6 @@
 import { createDraft, publishInEditor } from "./events";
 import { dismissOperatorWelcome, newHost, signUp, verifyEmail } from "./hosts";
-import { recreate } from "./instances";
+import { recreate, setupLink } from "./instances";
 import { closeReply } from "./reply";
 import { clientAddress, expect, test } from "./test";
 
@@ -21,7 +21,7 @@ test("a video added through the picker is processed by the worker, and the Stora
   test.setTimeout(240_000);
   const operator = await (await browser.newContext()).newPage();
   const host = newHost("worker");
-  await signUp(operator, host);
+  await signUp(operator, host, setupLink("app-fresh"));
   await dismissOperatorWelcome(operator);
   await verifyEmail(operator, request, host.email);
   const link = await createDraft(operator, PAST);

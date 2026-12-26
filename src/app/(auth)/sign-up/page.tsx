@@ -11,6 +11,7 @@ import { hostInvitationState } from "@/instance/host-invitation";
 import { HOST_INVITATION_COOKIE } from "@/instance/host-invitation-token";
 import { signUpNotice } from "@/instance/registration";
 import { findHostInvitation, hasAccounts, registrationMode } from "@/instance/repository";
+import { isSetupToken } from "@/instance/setup-link";
 import { ClientMessages } from "@/locale/client-messages";
 import { turnstileSiteKey } from "@/turnstile/config";
 import { SocialSignIn } from "../social-sign-in";
@@ -34,7 +35,7 @@ export default async function SignUpPage() {
   const token = cookieStore.get(HOST_INVITATION_COOKIE)?.value;
   const invitation = token ? await findHostInvitation(token) : undefined;
   const pending = invitation && hostInvitationState(invitation, new Date()) === "pending" ? invitation : undefined;
-  const notice = signUpNotice({ mode, hasAccounts: accounts, invitation: !token ? "none" : pending ? "pending" : "unusable" });
+  const notice = signUpNotice({ mode, hasAccounts: accounts, setupLink: isSetupToken(token), invitation: !token ? "none" : pending ? "pending" : "unusable" });
   return (
     <>
       {notice && (

@@ -1,7 +1,7 @@
 import { expect, test, type APIRequestContext, type Browser, type Page } from "./test";
 import { createDraft, openMore, setWhen } from "./events";
 import { dismissOperatorWelcome, MAILPIT, newHost, signUp, signUpVerified, verifyEmail } from "./hosts";
-import { recreate } from "./instances";
+import { recreate, setupLink } from "./instances";
 
 // Ticket 10: retention. Runs against `app-fresh` (with mail) and `app-no-mail` after the limits
 // spec (the `retention-instance` project), and recreates both, so each starts empty and keeps
@@ -138,7 +138,7 @@ test("the first host of each instance shares an event with a co-host and dates i
   operator = await (await browser.newContext()).newPage();
   const host = newHost("retention");
   operatorEmail = host.email;
-  await signUp(operator, host);
+  await signUp(operator, host, setupLink("app-fresh"));
   await dismissOperatorWelcome(operator);
   await verifyEmail(operator, request, host.email);
   await openRegistration(operator);
@@ -157,7 +157,7 @@ test("the first host of each instance shares an event with a co-host and dates i
 
   // Without mail no email is verified: the hosts make and join events at once.
   noMailHost = await (await browser.newContext({ baseURL: NO_MAIL })).newPage();
-  await signUp(noMailHost, newHost("retention-no-mail"));
+  await signUp(noMailHost, newHost("retention-no-mail"), setupLink("app-no-mail"));
   await dismissOperatorWelcome(noMailHost);
   await openRegistration(noMailHost);
   await keepAYear(noMailHost);

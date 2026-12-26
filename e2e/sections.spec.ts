@@ -80,7 +80,7 @@ test("the host moves the Album above the Comments", async ({ browser, request })
     const up = sheet.getByRole("button", { name: "Move Album up" });
     await up.click();
     await expect(up).toBeFocused();
-    await expect(liveLine(sheet)).toHaveText("Album, 6 of 8");
+    await expect(liveLine(sheet)).toHaveText("Album, 7 of 9");
   });
 
   // The editor's invitation follows, then a guest's page.
@@ -91,7 +91,7 @@ test("the host moves the Album above the Comments", async ({ browser, request })
   // And the sheet holds the order after a reload.
   await host.page.reload();
   const sheet = await openArrange(host.page);
-  expect(await rowNames(sheet)).toEqual(["Personal letter", "Details", "Schedule", "Who’s coming", "Announcements", "Album", "Comments", "Countdown"]);
+  expect(await rowNames(sheet)).toEqual(["Personal letter", "Details", "Schedule", "Who’s coming", "What to bring", "Announcements", "Album", "Comments", "Countdown"]);
   await close();
 });
 
@@ -129,11 +129,11 @@ test("Arrange by keyboard", async ({ browser, request }) => {
   await expect(up).toBeFocused();
 
   await page.keyboard.press("Enter");
-  await expect(liveLine(sheet)).toHaveText("Album, 6 of 8");
+  await expect(liveLine(sheet)).toHaveText("Album, 7 of 9");
   await page.keyboard.press("Enter");
   await expect(up).toBeFocused();
-  await expect(liveLine(sheet)).toHaveText("Album, 5 of 8");
-  await expect.poll(() => rowNames(sheet)).toEqual(["Personal letter", "Details", "Schedule", "Who’s coming", "Album", "Announcements", "Comments", "Countdown"]);
+  await expect(liveLine(sheet)).toHaveText("Album, 6 of 9");
+  await expect.poll(() => rowNames(sheet)).toEqual(["Personal letter", "Details", "Schedule", "Who’s coming", "What to bring", "Album", "Announcements", "Comments", "Countdown"]);
 
   // Both presses are saved, in order.
   await page.keyboard.press("Escape");
@@ -362,7 +362,7 @@ test("the Broadsheet follows the host's order", async ({ browser, request }) => 
   const host = await laidOut(browser, request, "sections-broadsheet-move", "Broadsheet");
   await arrange(host.page, async (sheet) => {
     await sheet.getByRole("button", { name: "Move Album up" }).click();
-    await expect(liveLine(sheet)).toHaveText("Album, 6 of 8");
+    await expect(liveLine(sheet)).toHaveText("Album, 7 of 9");
   });
   const guest = await visitor(browser, host.link);
   await expectOrder(guest, ["details", "schedule", "guests", "album", "comments"]);
@@ -414,9 +414,11 @@ test("the Thread moves its announcements as a group", async ({ browser, request 
   await arrange(host.page, async (sheet) => {
     const up = sheet.getByRole("button", { name: "Move Announcements up" });
     await up.click();
-    await expect(liveLine(sheet)).toHaveText("Announcements, 4 of 8");
+    await expect(liveLine(sheet)).toHaveText("Announcements, 5 of 9");
     await up.click();
-    await expect(liveLine(sheet)).toHaveText("Announcements, 3 of 8");
+    await expect(liveLine(sheet)).toHaveText("Announcements, 4 of 9");
+    await up.click();
+    await expect(liveLine(sheet)).toHaveText("Announcements, 3 of 9");
   });
   const guest = await visitor(browser, host.link);
   await expectOrder(guest, ["details", "announcements", "schedule", "guests", "comments", "album"]);
@@ -628,7 +630,7 @@ test("Countdown", async ({ browser, request }) => {
     await countdown.click();
     await expect(countdown).toBeChecked();
     // It moved itself to just after the Details, which the live line says (ticket 28's review).
-    await expect(liveLine(sheet)).toHaveText("Countdown, 3 of 8");
+    await expect(liveLine(sheet)).toHaveText("Countdown, 3 of 9");
   });
   // The editor previews it, just after the details.
   await expect(host.page.getByRole("button", { name: "A countdown to the start, in each guest’s own time." })).toBeVisible();
@@ -1691,6 +1693,6 @@ test("two windows move different sections from sheets opened before either move,
   await savedAfter(other, () => second.getByRole("button", { name: "Move Schedule down" }).click());
   await expect(second.getByRole("alert")).toHaveCount(0);
   await host.page.reload();
-  expect(await rowNames(await openArrange(host.page))).toEqual(["Personal letter", "Details", "Who’s coming", "Schedule", "Announcements", "Album", "Comments", "Countdown"]);
+  expect(await rowNames(await openArrange(host.page))).toEqual(["Personal letter", "Details", "Who’s coming", "Schedule", "What to bring", "Announcements", "Album", "Comments", "Countdown"]);
   await Promise.all([host.context.close(), other.context().close()]);
 });

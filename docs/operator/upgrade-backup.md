@@ -36,6 +36,20 @@ Going back to an older release after a newer one has migrated the database is no
 Restore the backup you took before upgrading instead, as in
 [Going back to an older release](#going-back-to-an-older-release).
 
+### Upgrading to 0.10
+
+Two migrations, `0066` and `0067`, run as the app starts. They add three tables and change nothing
+that exists, and the upgrade sends nobody an email. To go back, restore the backup taken before
+upgrading, as in [Going back to an older release](#going-back-to-an-older-release).
+
+- **A new instance is set up with a link from its log.** Yours has its operator already, so nothing
+  changes. If you install instances by script, read the link as in
+  [install.md](install.md), since the home page no longer offers to create the first account.
+- **Nothing is sent to another app** until you set `WEBHOOK_URL`
+  ([configuration.md](configuration.md#webhooks)).
+- **`AUTH_SECRET` signs the calendar addresses guests subscribe to.** Change it, and those calendars
+  stop following their event until the guest adds it again.
+
 ### Upgrading to 0.9
 
 One migration, `0065`, runs as the app starts. It adds columns and changes no existing event's

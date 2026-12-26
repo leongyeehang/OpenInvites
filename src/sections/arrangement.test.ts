@@ -30,8 +30,8 @@ import {
 import { REGISTRY } from "./registry";
 
 const keys = (sections: Section[]) => sections.map(sectionKey);
-const POSTER = ["letter", "details", "schedule", "guests", "announcements", "comments", "album", "countdown"];
-const BROADSHEET = ["letter", "details", "schedule", "announcements", "guests", "comments", "album", "countdown"];
+const POSTER = ["letter", "details", "schedule", "guests", "bring", "announcements", "comments", "album", "countdown"];
+const BROADSHEET = ["letter", "details", "schedule", "announcements", "guests", "bring", "comments", "album", "countdown"];
 
 const EVERYTHING: Partial<Record<BuiltInKind, Shown>> = {
   letter: { count: null },
@@ -42,6 +42,7 @@ const EVERYTHING: Partial<Record<BuiltInKind, Shown>> = {
   comments: { count: 3 },
   album: { count: 9 },
   countdown: { count: null },
+  bring: { count: 1 },
 };
 
 // Everything shown but one kind, as when this viewer gets nothing of it.
@@ -115,9 +116,9 @@ describe("each layout's default order", () => {
 describe("placedSections", () => {
   it("places a page never arranged in today's order, the countdown being off", () => {
     const placed = placedSections(null, "poster", EVERYTHING);
-    expect(placed.map((each) => each.key)).toEqual(POSTER.slice(0, 7));
-    expect(placed.map((each) => each.index)).toEqual([0, 1, 2, 3, 4, 5, 6]);
-    expect(placedSections(null, "broadsheet", EVERYTHING).map((each) => each.key)).toEqual(BROADSHEET.slice(0, 7));
+    expect(placed.map((each) => each.key)).toEqual(POSTER.slice(0, 8));
+    expect(placed.map((each) => each.index)).toEqual([0, 1, 2, 3, 4, 5, 6, 7]);
+    expect(placedSections(null, "broadsheet", EVERYTHING).map((each) => each.key)).toEqual(BROADSHEET.slice(0, 8));
   });
 
   it("counts the index over the full order, so a section keeps its place when one before it is not shown", () => {
@@ -152,9 +153,9 @@ describe("placedSections", () => {
       note("eeeeeeee", { on: false }),
     ]);
     const placed = placedSections(withCustom, "poster", EVERYTHING);
-    expect(placed.map((each) => each.key)).toEqual([...POSTER.slice(0, 7), "note:aaaaaaaa", "links:cccccccc"]);
-    expect(placed.find((each) => each.kind === "note")).toMatchObject({ count: null, index: 8, style: null });
-    expect(placed.find((each) => each.kind === "links")).toMatchObject({ count: 2, index: 10 });
+    expect(placed.map((each) => each.key)).toEqual([...POSTER.slice(0, 8), "note:aaaaaaaa", "links:cccccccc"]);
+    expect(placed.find((each) => each.kind === "note")).toMatchObject({ count: null, index: 9, style: null });
+    expect(placed.find((each) => each.kind === "links")).toMatchObject({ count: 2, index: 11 });
   });
 
   // Ticket 29: a collapsed Links says how many links it draws, which is those a guest may follow.
@@ -175,7 +176,7 @@ describe("placedSections", () => {
     const empty = arranged((sections) => [...sections, note("aaaaaaaa", { body: { blocks: [] } }), links("bbbbbbbb", { links: [] }), note("cccccccc", { on: false, body: { blocks: [] } })]);
     expect(placedSections(empty, "poster", EVERYTHING).map((each) => each.key)).not.toContain("note:aaaaaaaa");
     const editor = placedSections(empty, "poster", EVERYTHING, { empty: true });
-    expect(editor.map((each) => each.key)).toEqual([...POSTER.slice(0, 7), "note:aaaaaaaa", "links:bbbbbbbb"]);
+    expect(editor.map((each) => each.key)).toEqual([...POSTER.slice(0, 8), "note:aaaaaaaa", "links:bbbbbbbb"]);
     expect(editor.find((each) => each.kind === "links")).toMatchObject({ count: 0 });
   });
 
@@ -236,9 +237,9 @@ describe("parseArrangement", () => {
   it("puts back a built-in section missing from the stored order after the one before it in the Poster's order", () => {
     const stored = { sections: defaultOrder("poster").filter((each) => each.kind !== "countdown" && each.kind !== "schedule").reverse() };
     const sections = parseArrangement(stored)!.sections;
-    // Reversed: album, comments, announcements, guests, details, letter. Schedule follows details;
+    // Reversed: album, comments, announcements, bring, guests, details, letter. Schedule follows details;
     // countdown follows album.
-    expect(keys(sections)).toEqual(["album", "countdown", "comments", "announcements", "guests", "details", "schedule", "letter"]);
+    expect(keys(sections)).toEqual(["album", "countdown", "comments", "announcements", "bring", "guests", "details", "schedule", "letter"]);
     expect(sections.find((each) => each.kind === "countdown")).toEqual({ kind: "countdown", on: false, collapsed: false, heading: null });
     expect(keys(parseArrangement({ sections: [] })!.sections)).toEqual(POSTER);
   });
@@ -464,6 +465,7 @@ describe("applyArrangementChange", () => {
       "details",
       "schedule",
       "guests",
+      "bring",
       "announcements",
       "album",
       "comments",
@@ -474,6 +476,7 @@ describe("applyArrangementChange", () => {
       "details",
       "schedule",
       "guests",
+      "bring",
       "announcements",
       "album",
       "countdown",
@@ -483,7 +486,7 @@ describe("applyArrangementChange", () => {
 
   it("still moves past a neighbour that another host has moved meanwhile, keeping every section", () => {
     // The sheet showed album just below comments; meanwhile comments went to the top.
-    const meanwhile = arranged((sections) => [sections[5], ...sections.filter((each) => each.kind !== "comments")]);
+    const meanwhile = arranged((sections) => [sections[6], ...sections.filter((each) => each.kind !== "comments")]);
     const after = appliedKeys(meanwhile, { type: "move", key: "album", past: "comments" });
     expect(after.indexOf("album")).toBeLessThan(after.indexOf("comments"));
     expect([...after].sort()).toEqual([...keys(meanwhile!.sections)].sort());
@@ -528,8 +531,8 @@ describe("applyArrangementChange", () => {
 
   it("adds a Note or Links, on and empty, after the section named or at the end", () => {
     const result = applied(null, { type: "addNote", after: "comments", heading: "Dress code" });
-    expect(result.ok && keys(result.arrangement.sections).slice(5, 7)).toEqual(["comments", "note:made0001"]);
-    expect(result.ok && result.arrangement.sections[6]).toEqual({ kind: "note", id: "made0001", on: true, collapsed: false, heading: "Dress code", body: { blocks: [] } });
+    expect(result.ok && keys(result.arrangement.sections).slice(6, 8)).toEqual(["comments", "note:made0001"]);
+    expect(result.ok && result.arrangement.sections[7]).toEqual({ kind: "note", id: "made0001", on: true, collapsed: false, heading: "Dress code", body: { blocks: [] } });
 
     const atEnd = applied(null, { type: "addLinks", after: null, heading: null });
     expect(atEnd.ok && atEnd.arrangement.sections.at(-1)).toEqual({ kind: "links", id: "made0001", on: true, collapsed: false, heading: null, links: [] });
@@ -573,6 +576,7 @@ describe("applyArrangementChange", () => {
       "countdown",
       "schedule",
       "guests",
+      "bring",
       "announcements",
       "comments",
       "album",
@@ -593,6 +597,7 @@ describe("applyArrangementChange", () => {
       "countdown",
       "schedule",
       "guests",
+      "bring",
       "announcements",
       "comments",
       "album",
@@ -682,7 +687,7 @@ describe("sheetRows", () => {
     const rows = sheetRows(null, "poster", switches, { album: true });
     expect(rows.map((row) => row.key)).toEqual(POSTER);
     const on = Object.fromEntries(rows.map((row) => [row.key, row.on]));
-    expect(on).toEqual({ letter: true, details: true, schedule: true, guests: false, announcements: true, comments: false, album: true, countdown: false });
+    expect(on).toEqual({ letter: true, details: true, schedule: true, guests: false, bring: true, announcements: true, comments: false, album: true, countdown: false });
     expect(rows.find((row) => row.key === "album")).toEqual({ key: "album", kind: "album", heading: null, on: true, collapsed: false, style: "grid" });
     expect(sheetRows(null, "poster", switches, { album: false }).map((row) => row.key)).not.toContain("album");
     // A feature not said to be on is not offered.

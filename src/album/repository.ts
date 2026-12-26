@@ -157,6 +157,17 @@ export async function albumTotalsByEvent(ids: string[], db: Db = getDb()): Promi
   return new Map(rows.map(({ eventId, ...totals }) => [eventId, totals]));
 }
 
+// How many items wait for a host's approval, for each of these events that has any.
+export async function countAwaitingByEvent(ids: string[]): Promise<Map<string, number>> {
+  if (ids.length === 0) return new Map();
+  const rows = await getDb()
+    .select({ eventId: photo.eventId, awaiting: count() })
+    .from(photo)
+    .where(and(inArray(photo.eventId, ids), eq(photo.status, "pending")))
+    .groupBy(photo.eventId);
+  return new Map(rows.map(({ eventId, awaiting }) => [eventId, awaiting]));
+}
+
 export async function albumTotals(eventId: string, db: Db = getDb()): Promise<AlbumTotals> {
   return (await albumTotalsByEvent([eventId], db)).get(eventId) ?? NO_ITEMS;
 }

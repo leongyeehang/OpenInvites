@@ -31,12 +31,30 @@ export async function albumArchive(event: Event, waiting: string): Promise<{ siz
   const entries = (await Promise.all(items.map((item, index) => entriesOf(item, names[index], event.timeZone)))).flat();
   if (entries.length === 0) return undefined;
   const captions = items.flatMap(({ caption }, index) => (caption ? [`${names[index]}: ${caption}\r\n`] : []));
-  if (captions.length > 0) {
-    // The mark tells an old Windows editor the text is UTF-8.
-    const text = new TextEncoder().encode(`\ufeff${captions.join("")}`);
-    entries.push({ name: "captions.txt", size: text.length, modified: toWallTime(new Date(), event.timeZone), open: async () => new Blob([text]).stream() });
-  }
+  // The mark tells an old Windows editor the text is UTF-8.
+  if (captions.length > 0) entries.push(textEntry("captions.txt", toWallTime(new Date(), event.timeZone), new TextEncoder().encode(`\ufeff${captions.join("")}`)));
+  return archiveOf(entries);
+}
+
+export function archiveOf(entries: ZipEntry[]): { size: number; body: ReadableStream<Uint8Array> } {
   return { size: zipSize(entries), body: Readable.toWeb(Readable.from(zip(entries), { objectMode: false })) as unknown as ReadableStream<Uint8Array> };
+}
+
+// A file made here, held whole.
+export function textEntry(name: string, modified: string, bytes: Uint8Array): ZipEntry {
+  return { name, size: bytes.length, modified, open: async () => new Blob([new Uint8Array(bytes)]).stream() };
+}
+
+// A file from storage, read as it is sent. One that is gone is left out rather than stopping the rest.
+export async function storedEntry(key: string, name: string, modified: string): Promise<ZipEntry | undefined> {
+  const found = await getStorage().stat(key);
+  if (!found) return undefined;
+  const open = async () => {
+    const stream = await getStorage().stream(key);
+    if (!stream) throw new Error(`${key} is no longer in storage`);
+    return stream;
+  };
+  return { name, size: found.size, modified, open };
 }
 
 async function entriesOf(item: Item, name: string, timeZone: string): Promise<ZipEntry[]> {
@@ -48,20 +66,7 @@ async function entriesOf(item: Item, name: string, timeZone: string): Promise<Zi
           ...(item.live ? [{ key: motionKey(item.id), name: `${name}${extension(MOTION_FILE.file)}` }] : []),
         ];
   const modified = toWallTime(item.takenAt ?? item.createdAt, timeZone);
-  const entries = await Promise.all(
-    files.map(async ({ key, name }): Promise<ZipEntry[]> => {
-      // A file that is gone from storage is left out rather than stopping the rest.
-      const found = await getStorage().stat(key);
-      if (!found) return [];
-      const open = async () => {
-        const stream = await getStorage().stream(key);
-        if (!stream) throw new Error(`${key} is no longer in storage`);
-        return stream;
-      };
-      return [{ name, size: found.size, modified, open }];
-    }),
-  );
-  return entries.flat();
+  return (await Promise.all(files.map(({ key, name }) => storedEntry(key, name, modified)))).flatMap((entry) => (entry ? [entry] : []));
 }
 
-const extension = (file: string) => file.slice(file.lastIndexOf("."));
+export const extension = (file: string) => file.slice(file.lastIndexOf("."));

@@ -12,6 +12,7 @@ import { translatorFor } from "@/locale/messages";
 import { isMailConfigured } from "@/mail/config";
 import { queueMail } from "@/mail/outbox";
 import { kickMailWorker } from "@/mail/worker";
+import { tellWebhooks } from "@/webhooks";
 import type { AlbumTotals } from "./album";
 
 // Emails every host of the event once about items that wait for their approval, when the event
@@ -36,6 +37,7 @@ async function queueItemsMail(found: AlbumEvent, posted: ItemsPosted, write: (ke
 // From a request (the finish of a batch of photos, M7 ticket 06): the last finish of a batch
 // sends one email for the batch, as one post did (M6 ticket 04).
 export async function notifyHostsOfItems(found: AlbumEvent, posted: ItemsPosted): Promise<void> {
+  await tellWebhooks(found.id, "album.waiting", { album: posted });
   if (!found.notifyOnPhoto || !isMailConfigured()) return;
   try {
     const t = await getTranslations({ locale: found.locale, namespace: "Mail.photos" });
@@ -49,7 +51,6 @@ export async function notifyHostsOfItems(found: AlbumEvent, posted: ItemsPosted)
 // From the queue (no request to translate in, so translatorFor; no after(), so the worker is
 // kicked and not awaited): a video that reached pending once processed.
 export async function notifyHostsOfVideo(photoId: string): Promise<void> {
-  if (!isMailConfigured()) return;
   try {
     const [row] = await getDb()
       .select({
@@ -66,7 +67,9 @@ export async function notifyHostsOfVideo(photoId: string): Promise<void> {
       .leftJoin(rsvp, eq(rsvp.id, photo.rsvpId))
       .leftJoin(user, eq(user.id, photo.hostId))
       .where(eq(photo.id, photoId));
-    if (!row || !row.notifyOnPhoto) return;
+    if (!row) return;
+    await tellWebhooks(row.id, "album.waiting", { album: { name: row.name, photos: 0, videos: 1 } }, { fromClock: true });
+    if (!row.notifyOnPhoto || !isMailConfigured()) return;
     const t = await translatorFor(row.locale);
     await queueItemsMail(row, { name: row.name, photos: 0, videos: 1 }, (key, values) => t(`Mail.photos.${key}`, values));
     void kickMailWorker();

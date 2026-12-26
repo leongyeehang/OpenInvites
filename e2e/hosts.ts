@@ -21,8 +21,9 @@ export async function submitSignUp(page: Page, host: { name: string; email: stri
   await page.getByRole("button", { name: "Create account" }).click();
 }
 
-export async function signUp(page: Page, host: { name: string; email: string }) {
-  await page.goto("/sign-up");
+// `from` is where they start: an instance's first account comes from its setup link (instances.ts).
+export async function signUp(page: Page, host: { name: string; email: string }, from = "/sign-up") {
+  await page.goto(from);
   await submitSignUp(page, host);
   // Sign-up hashes the password and sends the verification email before it redirects.
   await expect(page).toHaveURL(/\/dashboard$/, { timeout: 15_000 });

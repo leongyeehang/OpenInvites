@@ -463,6 +463,20 @@
       "when": 1798219421230,
       "tag": "0065_trust_and_memories",
       "breakpoints": true
+    },
+    {
+      "idx": 66,
+      "version": "7",
+      "when": 1798255616509,
+      "tag": "0066_bring_list",
+      "breakpoints": true
+    },
+    {
+      "idx": 67,
+      "version": "7",
+      "when": 1798256407779,
+      "tag": "0067_webhooks",
+      "breakpoints": true
     }
   ]
 }

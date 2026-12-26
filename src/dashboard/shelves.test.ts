@@ -116,7 +116,7 @@ describe("tileNumber", () => {
   });
 
   it("says who went on Past, or the day it will be deleted once it is marked", () => {
-    expect(tileNumber(event("a", { capacity: 12, counts: { going: 31 } }), "past")).toEqual({ kind: "went", count: 31 });
+    expect(tileNumber(event("a", { capacity: 12, counts: { going: 31 } }), "past")).toEqual({ kind: "saidGoing", count: 31 });
     const deletion = day("2026-12-03");
     expect(tileNumber(event("b", { deletion, counts: { going: 31 } }), "past")).toEqual({ kind: "deletion", date: deletion });
   });

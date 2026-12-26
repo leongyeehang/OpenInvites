@@ -5,6 +5,7 @@ import { refresh, revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { after } from "next/server";
 import { requireHost } from "@/auth/session";
+import { BRING_LIMITS, parseBringList, saveBring } from "@/bring";
 import type { Db } from "@/db/client";
 import { hostNeedsVerification } from "@/auth/verification";
 import { featureOn, siteFeatures } from "@/features";
@@ -27,6 +28,7 @@ import { eventsOwnedAtLimit } from "./limit";
 import { missingToPublish } from "./publish";
 import { changeEventArrangement, createEvent, findHostEvent, publishEvent, updateEvent, type Event, type EventChanges } from "./repository";
 import { eventPaths, eventUrl } from "./slug";
+import { tellWebhooks } from "@/webhooks";
 import { formatWhen, isTimeZone } from "./time";
 
 // The editor's actions (M4 spec, "The editor"): a new event starts as a blank draft, and each piece
@@ -35,7 +37,7 @@ import { formatWhen, isTimeZone } from "./time";
 // was being saved.
 
 // A refusal can name the control it is about, so the editor says it beside that control.
-export type SaveResult = { saved: true } | { saved: false; error: string; field?: "capacity" | "questions" };
+export type SaveResult = { saved: true } | { saved: false; error: string; field?: "capacity" | "questions" | "bring" };
 
 // A new event: a draft with no title and no date, the settings 0.4's form started with, and the
 // look every event starts with (themes/theme.ts), dated later in the editor, which it opens in.
@@ -277,7 +279,13 @@ export async function saveSettingsAction(id: string, formData: FormData): Promis
   }
   const questions = parseQuestions(posted);
   if (!questions.ok) return { saved: false, error: t(`errors.${questions.error}`), field: "questions" };
-  return save(found.host.id, found.event, settings.settings, (tx) => saveQuestions(found.event.id, questions.questions, tx));
+  const bring = parseBringList(text("bring"));
+  if (!bring.ok) return { saved: false, error: t(`errors.${bring.error}`, BRING_LIMITS), field: "bring" };
+  return save(found.host.id, found.event, settings.settings, async (tx) => {
+    await saveQuestions(found.event.id, questions.questions, tx);
+    // A sheet drawn before there was a bring list posts none, and changes none.
+    if (formData.has("bring")) await saveBring(found.event.id, bring.things, tx);
+  });
 }
 
 // One change from the Arrange sheet (M8 ticket 25): a section moved, switched, or (later tickets)
@@ -319,7 +327,7 @@ export async function publishAction(id: string): Promise<PublishResult> {
   const t = await getTranslations("Editor");
   const missing = missingToPublish(event);
   if (missing) return { missing, error: t(missing === "title" ? "publishing.needsTitle" : "publishing.needsDate") };
-  await publishEvent(host.id, id);
+  if (await publishEvent(host.id, id)) await tellWebhooks(id, "event.published");
   for (const path of eventPaths(event)) revalidatePath(path);
   redirect(`/events/${id}/share`);
 }

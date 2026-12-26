@@ -26,6 +26,7 @@ const PREVIEWS = {
   letter: "preview.letter",
   schedule: "preview.schedule",
   guests: { always: "preview.guestsAlways", afterReply: "preview.guestsAfterReply" },
+  bring: "preview.bring",
   announcements: "preview.announcements",
   comments: "preview.comments",
   album: "preview.album",
@@ -40,9 +41,11 @@ export async function previewSections(
   offered: OfferedFeatures,
   // Whether the event has a date, which the countdown counts to.
   dated: boolean,
+  // Whether the host asks guests to bring anything (src/bring).
+  brings: boolean,
 ): Promise<ReadySection[]> {
   const [arrange, page] = await Promise.all([getTranslations("Editor.arrange"), getTranslations("EventPage")]);
-  const shown = previewedSections(switches, offered, dated);
+  const shown = previewedSections(switches, offered, dated, brings);
   return placedSections(arrangement, layout, shown, { empty: true }).flatMap((placed): ReadySection[] => {
     const entry = REGISTRY[placed.kind];
     const base = { placed, icon: entry.icon, wide: entry.wide };

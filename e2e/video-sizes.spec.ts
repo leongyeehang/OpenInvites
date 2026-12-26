@@ -1,7 +1,7 @@
 import { expectNoSeriousViolations } from "./axe";
 import { createDraft, editSettings, publishInEditor, toEditor } from "./events";
 import { dismissOperatorWelcome, newHost, signUp, verifyEmail } from "./hosts";
-import { probeServed, recreate } from "./instances";
+import { probeServed, recreate, setupLink } from "./instances";
 import { closeReply } from "./reply";
 import { clientAddress, expect, test, type APIRequestContext, type Browser, type Locator, type Page } from "./test";
 
@@ -66,7 +66,7 @@ test("with the 4K switch on, a 4K HEVC clip gets a 4K copy that plays everywhere
   test.setTimeout(720_000);
   operator = await (await browser.newContext()).newPage();
   const host = newHost("video-sizes");
-  await signUp(operator, host);
+  await signUp(operator, host, setupLink("app-fresh"));
   await dismissOperatorWelcome(operator);
   await verifyEmail(operator, request, host.email);
 

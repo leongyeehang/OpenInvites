@@ -69,6 +69,8 @@ export async function savedAfter(page: Page, change: () => Promise<void>) {
 export async function typeTitle(page: Page, title: string) {
   await savedAfter(page, async () => {
     const field = page.getByRole("textbox", { name: "Event title" });
+    // The heading is there before it can be typed in.
+    await expect(field).toHaveAttribute("contenteditable");
     await field.fill(title);
     await field.press("Enter");
   });

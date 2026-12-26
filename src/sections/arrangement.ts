@@ -20,6 +20,7 @@ export type Section = Common &
     | { kind: "details" }
     | { kind: "schedule"; on: boolean }
     | { kind: "guests"; style: "names" | "avatars" }
+    | { kind: "bring"; on: boolean }
     | { kind: "announcements"; on: boolean }
     | { kind: "comments"; style: "list" | "bubbles" }
     | { kind: "album"; style: "grid" | "mosaic" | "strip" }
@@ -101,8 +102,8 @@ const STYLES: readonly SectionStyle[] = ["grid", "mosaic", "strip", "list", "bub
 // Today's order in the Poster and the Thread; the Broadsheet puts the announcements before Who's
 // coming. The countdown is last everywhere so that ticket 25's entrance delays, which count the
 // index, stay as they were on the Poster.
-const POSTER_ORDER: readonly BuiltInKind[] = ["letter", "details", "schedule", "guests", "announcements", "comments", "album", "countdown"];
-const BROADSHEET_ORDER: readonly BuiltInKind[] = ["letter", "details", "schedule", "announcements", "guests", "comments", "album", "countdown"];
+const POSTER_ORDER: readonly BuiltInKind[] = ["letter", "details", "schedule", "guests", "bring", "announcements", "comments", "album", "countdown"];
+const BROADSHEET_ORDER: readonly BuiltInKind[] = ["letter", "details", "schedule", "announcements", "guests", "bring", "comments", "album", "countdown"];
 
 const ID = /^[0-9a-z]{8}$/;
 
@@ -131,6 +132,7 @@ function builtIn(kind: BuiltInKind, layout: Layout): Section {
   const common: Common = { collapsed: kind === "comments" && layout === "thread", heading: null };
   switch (kind) {
     case "schedule":
+    case "bring":
     case "announcements":
       return { kind, on: true, ...common };
     case "countdown":

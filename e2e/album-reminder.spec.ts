@@ -2,7 +2,7 @@ import sharp from "sharp";
 import { expectNoSeriousViolations } from "./axe";
 import { createDraft, editSettings, openSettings, publishInEditor, savedAfter } from "./events";
 import { dismissOperatorWelcome, MAILPIT, newHost, signUp, verifyEmail } from "./hosts";
-import { recreate } from "./instances";
+import { recreate, setupLink } from "./instances";
 import { tabUntil } from "./keys";
 import { expect, test, type APIRequestContext, type Page } from "./test";
 
@@ -89,7 +89,7 @@ test("the first host of each instance makes old events with a photo in the album
   host = await (await browser.newContext()).newPage();
   const account = newHost("album-reminder");
   hostEmail = account.email;
-  await signUp(host, account);
+  await signUp(host, account, setupLink("app-fresh"));
   await dismissOperatorWelcome(host);
   await verifyEmail(host, request, account.email);
   ({ manage: party } = await oldEventWithPhoto(host, PARTY));
@@ -102,7 +102,7 @@ test("the first host of each instance makes old events with a photo in the album
 
   // Without mail no email is verified: the host makes the event at once.
   noMailHost = await (await browser.newContext({ baseURL: NO_MAIL })).newPage();
-  await signUp(noMailHost, newHost("album-reminder-no-mail"));
+  await signUp(noMailHost, newHost("album-reminder-no-mail"), setupLink("app-no-mail"));
   await dismissOperatorWelcome(noMailHost);
   ({ manage: noMailParty } = await oldEventWithPhoto(noMailHost, PARTY));
 });

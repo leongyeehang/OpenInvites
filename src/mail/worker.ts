@@ -5,6 +5,7 @@ import { sendAlbumReminders } from "@/album/reminders";
 import { queueDueReminders } from "@/reminders/queue";
 import { sweepRetention } from "@/retention/sweep";
 import { deleteStaleEmailCodes } from "@/rsvps/repository";
+import { sendWebhooks } from "@/webhooks";
 import { isMailConfigured } from "./config";
 import { forgetOldFailures } from "./failed";
 import { sendDue } from "./outbox";
@@ -33,7 +34,7 @@ function worker(): Worker {
 // swept in the last hour, or not since it started, so the first minute after a start sweeps;
 // then, with mail, it queues the reminders that are due and sends the outbox, the warnings the
 // sweep has just queued among them. Without mail nothing is ever queued, so there are no
-// reminders and no outbox to send.
+// reminders and no outbox to send. The webhooks' messages go every minute whether there is mail or not.
 export function startMailWorker(): void {
   if (process.env.NEXT_PHASE === PHASE_PRODUCTION_BUILD) return;
   worker().timer ??= setInterval(() => void tick(), EVERY_MINUTE);
@@ -41,7 +42,7 @@ export function startMailWorker(): void {
 
 async function tick(): Promise<void> {
   await sweepWhenDue(new Date());
-  if (isMailConfigured()) await kickMailWorker();
+  await Promise.all([sendWebhooks(), isMailConfigured() ? kickMailWorker() : undefined]);
 }
 
 // The hour runs from when a sweep begins, so one that runs long or fails is not begun again before

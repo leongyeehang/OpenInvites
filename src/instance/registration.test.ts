@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { isOperatorEmail, operatorEmailSeat, signUpNotice, signUpRefusal, type SignUpFacts } from "./registration";
 
 describe("signUpRefusal", () => {
-  const closed: SignUpFacts = { byOperatorEmail: false, firstAccount: false, mode: "invitationOnly", invitation: "none" };
+  const closed: SignUpFacts = { byOperatorEmail: false, firstAccount: false, hasAccounts: true, mode: "invitationOnly", invitation: "none" };
 
   it("refuses a sign-up without a host invitation while registration is invitation only", () => {
     expect(signUpRefusal(closed)).toBe("HOST_INVITATION_REQUIRED");
@@ -16,11 +16,16 @@ describe("signUpRefusal", () => {
     expect(signUpRefusal({ ...closed, invitation: "accepted" })).toBeNull();
   });
 
-  it("lets in the first account on an empty instance, which nobody was there to give a host invitation", () => {
-    expect(signUpRefusal({ ...closed, firstAccount: true })).toBeNull();
+  it("lets in the first account on an empty instance when it came with the setup link, and says so when it did not", () => {
+    expect(signUpRefusal({ ...closed, hasAccounts: false, firstAccount: true, invitation: "unusable" })).toBeNull();
+    expect(signUpRefusal({ ...closed, hasAccounts: false })).toBe("SETUP_LINK_REQUIRED");
+    expect(signUpRefusal({ ...closed, hasAccounts: false, invitation: "unusable" })).toBe("SETUP_LINK_REQUIRED");
+    for (const otherwise of [{ mode: "open" }, { invitation: "accepted" }, { byOperatorEmail: true }] as const) {
+      expect(signUpRefusal({ ...closed, ...otherwise, hasAccounts: false })).toBe("SETUP_LINK_REQUIRED");
+    }
   });
 
-  it("always lets in the email OPERATOR_EMAIL names, even with a dead host invitation", () => {
+  it("lets in the email OPERATOR_EMAIL names whatever the mode, even with a dead host invitation", () => {
     expect(signUpRefusal({ ...closed, byOperatorEmail: true })).toBeNull();
     expect(signUpRefusal({ ...closed, byOperatorEmail: true, invitation: "unusable" })).toBeNull();
   });
@@ -32,7 +37,7 @@ describe("signUpRefusal", () => {
 });
 
 describe("signUpNotice", () => {
-  const closed = { mode: "invitationOnly", hasAccounts: true, invitation: "none" } as const;
+  const closed = { mode: "invitationOnly", hasAccounts: true, setupLink: false, invitation: "none" } as const;
 
   it("explains that a host invitation is needed while registration is invitation only", () => {
     expect(signUpNotice(closed)).toBe("invitationRequired");
@@ -47,8 +52,12 @@ describe("signUpNotice", () => {
     expect(signUpNotice({ ...closed, mode: "open", invitation: "pending" })).toBe("invitationPending");
   });
 
-  it("asks nothing of the first account on an empty instance", () => {
-    expect(signUpNotice({ ...closed, hasAccounts: false })).toBeNull();
+  it("on an empty instance, asks nothing of who opened the setup link and tells anyone else where it is", () => {
+    expect(signUpNotice({ ...closed, hasAccounts: false, setupLink: true })).toBeNull();
+    expect(signUpNotice({ ...closed, hasAccounts: false })).toBe("setupLinkNeeded");
+    expect(signUpNotice({ ...closed, hasAccounts: false, invitation: "unusable" })).toBe("setupLinkNeeded");
+    expect(signUpNotice({ ...closed, hasAccounts: false, mode: "open" })).toBe("setupLinkNeeded");
+    expect(signUpNotice({ ...closed, hasAccounts: false, invitation: "pending" })).toBe("setupLinkNeeded");
   });
 
   it("says nothing about host invitations while registration is open", () => {

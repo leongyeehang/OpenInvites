@@ -5,7 +5,7 @@ import { tabUntil } from "./keys";
 import { expect, test, type Browser, type Page } from "./test";
 import { APPROVAL, createDraft, editSettings, eventLinkIn, openDesign, openMore, publishInEditor, setWhen, typeTitle } from "./events";
 import { dismissOperatorWelcome, latestMailTo, mailCountTo, newHost, signUp, toSiteSettings, verifyEmail } from "./hosts";
-import { exec, recreate } from "./instances";
+import { exec, recreate, setupLink } from "./instances";
 import { closeReply } from "./reply";
 
 // Ticket 01: the operator's two limits. Runs against `app-fresh` after the fresh-instance specs
@@ -57,7 +57,7 @@ test("the operator sets the limits to two and sees them saved", async ({ browser
   operator = await (await browser.newContext()).newPage();
   const host = newHost("limits");
   const mails = await mailCountTo(request, host.email);
-  await signUp(operator, host);
+  await signUp(operator, host, setupLink("app-fresh"));
   await dismissOperatorWelcome(operator);
   await verifyEmail(operator, request, host.email, mails);
 

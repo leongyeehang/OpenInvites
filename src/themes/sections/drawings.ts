@@ -1,5 +1,6 @@
 import { getTranslations } from "next-intl/server";
 import type { ReactNode } from "react";
+import { bringDrawing } from "@/bring";
 import type { CommentViewer } from "@/comments/visibility";
 import type { Reactor } from "@/comments/reactions";
 import type { EventWithHost } from "@/events/repository";
@@ -65,6 +66,7 @@ const BY_KIND = {
   details: detailsDrawing,
   schedule: scheduleDrawing,
   guests: guestsDrawing,
+  bring: bringDrawing,
   announcements: announcementsDrawing,
   comments: commentsDrawing,
   album: albumDrawing,

@@ -5,7 +5,7 @@ import nextTs from "eslint-config-next/typescript";
 // The modules (ADR-0008): a feature in its own folder, with one public entry file. Nothing outside a
 // module imports its other files, by the alias or by a relative path; inside, its own files are
 // free, and another module's are not.
-const MODULES = ["features", "voting", "sections"];
+const MODULES = ["features", "voting", "sections", "bring", "webhooks"];
 
 // A relative path reaches src/<name>/ only by climbing exactly as many folders as the importing
 // file sits below src/: "./" from src/ itself, "../" from one folder down, and so on. So the rule

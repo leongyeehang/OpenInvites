@@ -21,7 +21,7 @@ export async function generateMetadata(): Promise<Metadata> {
   return { title: t("title") };
 }
 
-const REFUSALS = ["HOST_INVITATION_REQUIRED", "HOST_INVITATION_UNUSABLE", "TOO_MANY_REQUESTS"] as const;
+const REFUSALS = ["SETUP_LINK_REQUIRED", "HOST_INVITATION_REQUIRED", "HOST_INVITATION_UNUSABLE", "TOO_MANY_REQUESTS"] as const;
 
 export default async function SignInPage({ searchParams }: PageProps<"/sign-in">) {
   const [t, params] = await Promise.all([getTranslations("Auth.signIn"), searchParams]);

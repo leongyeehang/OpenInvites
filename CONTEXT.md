@@ -26,11 +26,27 @@ _Avoid_: admin, sysadmin, superuser
 A credential on a host's device that signs them in without their password, made for the instance's domain.
 _Avoid_: security key, biometric login
 
+**Webhook**:
+An address the operator has the site tell when something happens to an event, so that another app can act on it.
+_Avoid_: integration, callback, push
+
 **Host invitation**:
 Permission from the operator for one person to become a host on an instance, carried by a single-use link. Unrelated to inviting guests to an event.
+
+**Setup link**:
+The link an instance with no account prints in its log, which creates the first account and makes it the operator's.
+_Avoid_: setup token, admin link, install code
 _Avoid_: invite, signup link, access code, beta code
 
 ### Events
+
+**Calendar feed**:
+A private address a guest's calendar app reads by itself, so their calendar follows the event as its plan or their answer changes. One is made for each RSVP.
+_Avoid_: subscription, sync, iCal link
+
+**Bring list**:
+What a host asks guests to bring, and how many of each. A guest who is Going or Maybe takes what they will bring.
+_Avoid_: potluck, registry, sign-up sheet, contributions
 
 **Event**:
 The occasion a host is inviting people to. It has a time, a place, and a look.
@@ -75,6 +91,10 @@ _Avoid_: respondent
 **Album**:
 An event's photos, open from its start to the hosts and to guests whose RSVPs are not pending or declined.
 _Avoid_: gallery (the gallery is the posters'), media
+
+**Keepsake**:
+The event as a page its hosts download and keep, with its photos, comments and the names of who said they were going. It opens without the site.
+_Avoid_: export, archive, backup
 
 **Photo wall**:
 A full-screen page a host shows on a television or projector during the event, cycling through the album's approved photos beside a QR code to the event.

@@ -25,6 +25,7 @@ import { generateInviteToken, inviteFromRsvp, invitesNewReply } from "@/invites/
 import { findInviteByMailToken, stopInviteMail } from "@/invites/repository";
 import { blankVoterEmail, findVoterByMailToken } from "@/polls/repository";
 import type { Answer } from "@/questions/answers";
+import { tellWebhooks } from "@/webhooks";
 import { saveAnswers } from "@/questions/repository";
 
 export type Rsvp = typeof rsvp.$inferSelect;
@@ -145,7 +146,9 @@ export type Promotion = { promoted: Rsvp[]; mailed: boolean };
 // Only an event that takes replies promotes anyone (events/access.ts): on a cancelled one a guest
 // may still withdraw, and the place they leave is no place at all, so nobody on the waitlist is
 // told "A place opened up" after the notice that the event is off.
-export async function promoteWaitlist(locked: LockedEvent, tx: Db, now: Date): Promise<Promotion> {
+// Webhooks are told of each guest it promotes but the one whose reply is being written (`writing`):
+// whoever writes it tells them.
+export async function promoteWaitlist(locked: LockedEvent, tx: Db, now: Date, writing?: string): Promise<Promotion> {
   if (!acceptsRsvps(locked.state)) return { promoted: [], mailed: false };
   const waitlist = await listWaitlist(locked.id, tx);
   if (waitlist.length === 0) return { promoted: [], mailed: false };
@@ -157,6 +160,8 @@ export async function promoteWaitlist(locked: LockedEvent, tx: Db, now: Date): P
     .set({ status: "going", waitlistedAt: null, promotedAt: now })
     .where(inArray(rsvp.id, ids))
     .returning();
+  const others = promoted.filter(({ id }) => id !== writing);
+  await tellWebhooks(locked.id, "reply.saved", others.map((reply) => ({ reply, previous: { ...reply, status: "waitlisted" } })), { tx });
   return { promoted, mailed: await queuePromotionMail(locked, promoted, tx) };
 }
 
@@ -287,7 +292,7 @@ export async function saveRsvp(
 
     await saveAnswers(eventId, written.rsvp.id, alongside.answers, tx);
 
-    const { promoted, mailed } = await promoteWaitlist(locked, tx, now);
+    const { promoted, mailed } = await promoteWaitlist(locked, tx, now, written.rsvp.id);
     const saved = promoted.find((each) => each.id === written.rsvp.id) ?? written.rsvp;
     const confirmed = alongside.confirm && confirmsReply(input, current) && (await queueConfirmation(locked, { ...written, rsvp: saved }, tx));
     return {
@@ -369,7 +374,8 @@ export async function listPublicGuestList(eventId: string): Promise<PublicGuest[
 // What a host's change to a guest's RSVP did: the RSVP as it was and as it is now, both read under
 // the transaction's lock, so the hosts are told of the change that was made (notify-hosts.ts), and
 // whether a promotion it made queued an email.
-export type HostChange = { previous: Rsvp; current: Rsvp; mailed: boolean };
+// `stands` is the reply after the waitlist too, where the change opened a place for the same guest.
+export type HostChange = { previous: Rsvp; current: Rsvp; stands?: Rsvp; mailed: boolean };
 
 // A host changing a guest's RSVP on their behalf (spec, story 53, and "Contact details"), through
 // the one transaction that writes RSVPs. It writes only what a host may set, so the guest's edit
@@ -407,8 +413,8 @@ export async function editRsvpAsHost(eventId: string, id: string, edit: RsvpInpu
     // host's choice. Under the same lock, in the same transaction.
     const follows = inviteEmailAfterHostEdit(previous, current);
     if (follows) await tx.update(invite).set({ email: follows.email }).where(and(eq(invite.id, follows.inviteId), eq(invite.eventId, eventId)));
-    const { mailed } = await promoteWaitlist(locked, tx, now);
-    return { previous, current, mailed };
+    const { promoted, mailed } = await promoteWaitlist(locked, tx, now, id);
+    return { previous, current, stands: promoted.find((each) => each.id === id) ?? current, mailed };
   });
 }
 
@@ -461,9 +467,13 @@ export async function approvePending(locked: LockedEvent, tx: Db, now: Date): Pr
     .orderBy(asc(rsvp.repliedAt), asc(rsvp.id))
     .for("update");
   let mailed = false;
+  const told: { reply: Rsvp; previous: Rsvp }[] = [];
   for (const held of pending) {
-    if ((await approveLocked(locked, held, tx, now)).mailed) mailed = true;
+    const approved = await approveLocked(locked, held, tx, now);
+    if (approved.mailed) mailed = true;
+    told.push({ reply: approved.current, previous: held });
   }
+  await tellWebhooks(locked.id, "reply.saved", told, { tx });
   return mailed;
 }
 
@@ -492,7 +502,7 @@ async function approveLocked(locked: LockedEvent, held: Rsvp, tx: Db, now: Date)
     .set({ approval: "approved", status: admitted.status, waitlistedAt: waitlistedSince(admitted.status, undefined, now) })
     .where(eq(rsvp.id, held.id))
     .returning();
-  const promotion = await promoteWaitlist(locked, tx, now);
+  const promotion = await promoteWaitlist(locked, tx, now, held.id);
   const current = promotion.promoted.find((each) => each.id === approved.id) ?? approved;
   const told = acceptsRsvps(locked.state) && (await queueApprovalMail(locked, current, tx));
   return { current, mailed: promotion.mailed || told };

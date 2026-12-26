@@ -552,7 +552,7 @@ test("a host arranges the whole page by keyboard alone, and a guest opens a fold
   await tabTo(page, up);
   await savedAfter(page, () => page.keyboard.press("Enter"));
   await expect(up).toBeFocused();
-  await expect(live).toHaveText("Album, 6 of 9");
+  await expect(live).toHaveText("Album, 7 of 10");
   await expectVisibleFocus(page);
 
   const options = sheet.getByRole("button", { name: "Options for Comments" });
@@ -776,7 +776,7 @@ test("every site page shows its focus on its poster", async ({ page, browser, re
 });
 
 // The dashboard by keyboard (dashboard, ticket 05): from the header's New event and account menu to
-// Next up's poster and its three buttons, then a tile on every shelf, in that order, each ringed.
+// the reply that waits for the host (0.10), Next up's poster and its three buttons, then a tile on every shelf, in that order, each ringed.
 test("a host walks the dashboard by keyboard, from the header through Next up to every shelf", async ({ browser, request }) => {
   test.slow();
   const host = await hostWithShelves(browser, request, "keyboard-shelves");
@@ -785,6 +785,7 @@ test("a host walks the dashboard by keyboard, from the header through Next up to
   const order = [
     page.getByRole("banner").getByRole("link", { name: "New event" }),
     page.getByRole("banner").getByRole("button", { name: "Account menu" }),
+    page.getByRole("region", { name: "Waiting for you", exact: true }).getByRole("link", { name: "1 reply to approve" }),
     nextUp.getByRole("link", { name: new RegExp(SHELVES.nextUp) }),
     nextUp.getByRole("link", { name: "Guests" }),
     nextUp.getByRole("link", { name: "Edit" }),

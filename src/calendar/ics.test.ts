@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildIcs } from "./ics";
+import { buildFeed, buildIcs } from "./ics";
 
 const link = "https://invites.example/e/aB3xY9kLmQ";
 const stamped = new Date("2026-09-22T12:00:00Z");
@@ -86,5 +86,17 @@ describe("buildIcs", () => {
     expect(written[description].length).toBeLessThanOrEqual(75);
     // A folded line continues with a single leading space.
     expect(written[description + 1]).toMatch(/^ /);
+  });
+});
+
+describe("buildFeed", () => {
+  it("holds the file's entry with how it stands, and asks to be read again", () => {
+    const feed = lines(buildFeed("Ada’s birthday", { event: party, link, status: "TENTATIVE" }, stamped));
+    const file = lines(buildIcs(party, link, stamped));
+    expect(feed).toEqual(expect.arrayContaining(["METHOD:PUBLISH", "X-WR-CALNAME:Ada’s birthday", "REFRESH-INTERVAL;VALUE=DURATION:PT4H", "STATUS:TENTATIVE", ...file]));
+  });
+
+  it("holds nothing for a guest who is not coming", () => {
+    expect(buildFeed("Ada’s birthday")).not.toContain("VEVENT");
   });
 });

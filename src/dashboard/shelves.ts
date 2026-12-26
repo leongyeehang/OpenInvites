@@ -19,7 +19,7 @@ export type TileChip = { kind: "toApprove"; count: number } | { kind: "cancelled
 export type TileNumber =
   | { kind: "places"; headcount: number; capacity: number }
   | { kind: "going"; count: number }
-  | { kind: "went"; count: number }
+  | { kind: "saidGoing"; count: number }
   | { kind: "deletion"; date: Date };
 
 // Next up is the soonest published event: a draft or a cancelled event never is, however soon. An
@@ -53,7 +53,7 @@ export function tileChip(event: ShelfEvent): TileChip | null {
 }
 
 export function tileNumber(event: ShelfEvent, shelf: "comingUp" | "drafts" | "past"): TileNumber {
-  if (shelf === "past") return event.deletion ? { kind: "deletion", date: event.deletion } : { kind: "went", count: event.counts.going };
+  if (shelf === "past") return event.deletion ? { kind: "deletion", date: event.deletion } : { kind: "saidGoing", count: event.counts.going };
   if (event.capacity !== null) return { kind: "places", headcount: event.counts.headcount, capacity: event.capacity };
   return { kind: "going", count: event.counts.going };
 }

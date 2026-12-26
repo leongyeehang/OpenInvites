@@ -31,9 +31,12 @@ function revisionOf(updatedAt: Date): number {
   return Math.max(0, Math.floor((updatedAt.getTime() - Date.UTC(2026, 0, 1)) / 1000));
 }
 
-// The event as a calendar file (spec, "Calendar"): a stable identifier, the times, the title,
+// What a calendar that follows the event is told of it; a file downloaded once does not say.
+export type EntryStatus = "CONFIRMED" | "TENTATIVE" | "CANCELLED";
+
+// The event's entry (spec, "Calendar"): a stable identifier, the times, the title,
 // the place, the description, and the link back to the invitation.
-export function buildIcs(event: CalendarEvent & { updatedAt: Date }, link: string, now: Date): string {
+function entryOf(event: CalendarEvent & { updatedAt: Date }, link: string, now: Date, status?: EntryStatus): string[] {
   const when = event.allDay
     ? [
         `DTSTART;VALUE=DATE:${basicDateIn(event.startsAt, event.timeZone)}`,
@@ -43,11 +46,7 @@ export function buildIcs(event: CalendarEvent & { updatedAt: Date }, link: strin
     : [`DTSTART:${utcStamp(event.startsAt)}`, ...(event.endsAt ? [`DTEND:${utcStamp(event.endsAt)}`] : [])];
 
   const description = detailsOf(event, link);
-  const lines = [
-    "BEGIN:VCALENDAR",
-    "VERSION:2.0",
-    "PRODID:-//OpenInvites//EN",
-    "CALSCALE:GREGORIAN",
+  return [
     "BEGIN:VEVENT",
     `UID:${event.id}@openinvites`,
     `DTSTAMP:${utcStamp(now)}`,
@@ -60,8 +59,33 @@ export function buildIcs(event: CalendarEvent & { updatedAt: Date }, link: strin
     ...(event.location ? [`LOCATION:${escaped(event.location)}`] : []),
     `DESCRIPTION:${escaped(description)}`,
     `URL:${link}`,
+    ...(status ? [`STATUS:${status}`] : []),
     "END:VEVENT",
-    "END:VCALENDAR",
   ];
-  return `${lines.flatMap(folded).join("\r\n")}\r\n`;
+}
+
+function calendarOf(lines: string[]): string {
+  const all = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//OpenInvites//EN", "CALSCALE:GREGORIAN", ...lines, "END:VCALENDAR"];
+  return `${all.flatMap(folded).join("\r\n")}\r\n`;
+}
+
+// The event as a calendar file, to download once.
+export function buildIcs(event: CalendarEvent & { updatedAt: Date }, link: string, now: Date): string {
+  return calendarOf(entryOf(event, link, now));
+}
+
+// How often a calendar that follows an event is asked to look again. An app may keep its own time
+// all the same: Google's is up to a day.
+const LOOK_AGAIN = "PT4H";
+
+// The event as a calendar that a guest's own follows (feed.ts), named after it. With no entry it
+// holds nothing, so the entry leaves the guest's calendar.
+export function buildFeed(name: string, entry?: { event: CalendarEvent & { updatedAt: Date }; link: string; status: EntryStatus }, now = new Date()): string {
+  return calendarOf([
+    "METHOD:PUBLISH",
+    `X-WR-CALNAME:${escaped(name)}`,
+    `REFRESH-INTERVAL;VALUE=DURATION:${LOOK_AGAIN}`,
+    `X-PUBLISHED-TTL:${LOOK_AGAIN}`,
+    ...(entry ? entryOf(entry.event, entry.link, now, entry.status) : []),
+  ]);
 }

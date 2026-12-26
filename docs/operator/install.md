@@ -74,10 +74,18 @@ starting, with a message naming the variable.
 
 ## 4. Create your account
 
-Open your address. Until there is an account, the home page says **Your OpenInvites is ready**,
-lists the three steps ahead, and offers one button: **Create the operator account**. **The first
-account created on a fresh instance becomes its operator**, so do this before you tell anyone the
-address. With mail configured, open the verification link you are sent.
+The app prints a setup link in its log until there is an account:
+
+```sh
+docker compose logs app | grep /setup/
+```
+
+Open it and create your account: **that account becomes the instance's operator**. Nobody without
+the link can create the first account, so someone who finds your address before you do cannot take
+it. The link stops working once the account exists. With mail configured, open the verification
+link you are sent.
+
+Until then your address says **Your OpenInvites is ready** and lists the three steps ahead.
 
 Your dashboard then opens on a welcome, once: **This site is yours**, with links to the instance's
 name and welcome line, who can sign up, and the limits and retention. **Name your instance** takes

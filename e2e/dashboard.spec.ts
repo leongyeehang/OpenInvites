@@ -1,7 +1,9 @@
 import sharp from "sharp";
-import { createDraft, createPublished, openDesign, openMore, pickDesign, publishInEditor, toEditor } from "./events";
+import { expectNoSeriousViolations } from "./axe";
+import { createDraft, createPublished, openDesign, openMore, pickDesign, publishInEditor, setWhere, toEditor } from "./events";
 import { worstContrast } from "./contrast";
-import { signUpVerified } from "./hosts";
+import { newHost, signUpVerified } from "./hosts";
+import { sql } from "./instances";
 import { backdropPainted } from "./site-look";
 import { clientAddress, expect, test, type Page } from "./test";
 
@@ -9,7 +11,7 @@ import { clientAddress, expect, test, type Page } from "./test";
 // Next up, with its replies and the ways to manage it; the rest are poster tiles under Coming up,
 // Drafts and Past. Every test signs up a host of its own on the shared `app`.
 
-const region = (page: Page, name: "Next up" | "Coming up" | "Drafts" | "Past") => page.getByRole("region", { name, exact: true });
+const region = (page: Page, name: "Waiting for you" | "Next up" | "Coming up" | "Drafts" | "Past") => page.getByRole("region", { name, exact: true });
 
 async function cancelInEditor(page: Page) {
   await openMore(page);
@@ -66,6 +68,52 @@ test("a reply waiting for approval shows on Next up as one to approve", async ({
 
   await host.page.goto("/dashboard");
   await expect(region(host.page, "Next up").getByText("1 to approve", { exact: true })).toBeVisible();
+
+  // It is among what waits for the host, which leads to where they answer it, and goes once they have.
+  const waiting = region(host.page, "Waiting for you");
+  await expect(waiting.getByRole("heading", { level: 3 })).toHaveText(["Ada’s supper club"]);
+  await expectNoSeriousViolations(host.page, "a dashboard with something waiting");
+  await waiting.getByRole("link", { name: "1 reply to approve" }).click();
+  await expect(host.page).toHaveURL(/\/guests$/);
+  await host.page.getByRole("button", { name: "Approve" }).click();
+  await expect(host.page.getByRole("button", { name: "Approve" })).toHaveCount(0, { timeout: 15_000 });
+  await host.page.goto("/dashboard");
+  await expect(region(host.page, "Next up")).toBeVisible();
+  await expect(waiting).toHaveCount(0);
+});
+
+test("what waits for a host is in one place: email that failed, a place guests do not know of, and people who have not replied", async ({ browser, request }) => {
+  test.slow();
+  const soon = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+  const host = await createPublished(browser, request, "waiting", { title: "Ada’s supper club", start: `${soon}T19:00`, location: "The beach", askEmail: true });
+  const id = new URL(host.page.url()).pathname.split("/")[2];
+  const guest = await (await browser.newContext({ extraHTTPHeaders: { "x-forwarded-for": clientAddress() } })).newPage();
+  await guest.goto(host.link);
+  await guest.getByRole("button", { name: "Going", exact: true }).click();
+  await guest.getByLabel("Your name").fill("Asha Menon");
+  await guest.getByLabel("Email").fill(newHost("asha").email);
+  if (await guest.getByRole("button", { name: "Continue" }).isVisible()) {
+    await guest.getByRole("button", { name: "Continue" }).click();
+    await guest.getByRole("radio", { name: "Just me" }).click();
+  }
+  await guest.getByRole("button", { name: "Send RSVP" }).click();
+  await expect(guest.getByText("You’re going!")).toBeVisible({ timeout: 15_000 });
+  await guest.context().close();
+
+  await host.page.goto("/dashboard");
+  await expect(region(host.page, "Next up")).toBeVisible();
+  await expect(region(host.page, "Waiting for you")).toHaveCount(0);
+
+  sql(`insert into invite (event_id, name, token) values ('${id}', 'Priya', '${id}-1'), ('${id}', 'Mei', '${id}-2')`);
+  sql(`insert into mail_outbox (event_id, "to", subject, text, kind, mail_token, attempts, last_error, failed_at) select event_id, email, 'You’re going', 'x', 'confirmation', mail_token, 7, '550', now() from rsvp where event_id = '${id}'`);
+  await host.page.goto(`/events/${id}`);
+  await setWhere(host.page, "The town hall");
+  await host.page.goto("/dashboard");
+  const waiting = region(host.page, "Waiting for you");
+  await expect(waiting.getByRole("link")).toHaveText(["1 email could not be sent", "1 guest does not know the new time or place", "2 invited people have not replied"]);
+  await waiting.getByRole("link", { name: "2 invited people" }).click();
+  await expect(host.page).toHaveURL(/\/invites$/);
+  await host.context.close();
 });
 
 test("a cancelled event, however soon, is under Coming up and not Next up", async ({ page, request }) => {

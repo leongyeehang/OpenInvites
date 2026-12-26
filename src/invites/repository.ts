@@ -27,9 +27,12 @@ export async function createInvite(eventId: string, input: InviteInput): Promise
 // Makes every invite of a pasted list, each with a fresh token, or none of them: when the event
 // cannot carry them all, nothing is written and the answer is null. Under the event's lock, as one
 // is made.
-export async function createInvites(eventId: string, inputs: InviteInput[]): Promise<Invite[] | null> {
+export async function createInvites(eventId: string, given: InviteInput[] | ((tx: Db) => Promise<InviteInput[]>)): Promise<Invite[] | null> {
   return getDb().transaction(async (tx) => {
     await tx.select({ id: event.id }).from(event).where(eq(event.id, eventId)).for("no key update");
+    // Read under the lock where who is invited turns on who is already.
+    const inputs = typeof given === "function" ? await given(tx) : given;
+    if (inputs.length === 0) return [];
     if (!roomForInvite(await countInvites(eventId, tx), inputs.length)) return null;
     return tx
       .insert(invite)
@@ -197,6 +200,17 @@ export async function listInvitedUnreplied(eventId: string, db: Db = getDb()): P
     .where(and(eq(invite.eventId, eventId), isNotNull(invite.email), isNotNull(invite.sentAt), isNull(invite.mailStoppedAt), isNull(invite.rsvpId)))
     .orderBy(asc(invite.createdAt), asc(invite.id));
   return rows.flatMap(({ email, mailToken, ...rest }) => (email && mailToken ? [{ email, mailToken, ...rest }] : []));
+}
+
+// How many people on the invite list have not replied, for each of these events that has any.
+export async function countUnrepliedByEvent(eventIds: string[]): Promise<Map<string, number>> {
+  if (eventIds.length === 0) return new Map();
+  const rows = await getDb()
+    .select({ eventId: invite.eventId, unreplied: sql<number>`count(*)::int` })
+    .from(invite)
+    .where(and(inArray(invite.eventId, eventIds), isNull(invite.rsvpId)))
+    .groupBy(invite.eventId);
+  return new Map(rows.map(({ eventId, unreplied }) => [eventId, unreplied]));
 }
 
 // What the stop link at the foot of an invitation shows (app/m/[token]): the event's title, the

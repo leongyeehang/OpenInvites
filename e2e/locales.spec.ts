@@ -709,7 +709,7 @@ test("a zh-TW host reads Arrange in Traditional Chinese, and a zh-CN guest reads
   const sheet = page.getByRole("dialog", { name: "排列" });
   // The host's own heading, given in English, is the Registry's name in any language.
   const rows = await sheet.getByRole("list", { name: "區塊" }).getByRole("listitem").allInnerTexts();
-  expect(rows.map((text) => text.split("\n")[0].trim())).toEqual(["專屬信件", "詳情", "日程", "誰會來", "公告", "留言", "相簿", "倒數", "Registry"]);
+  expect(rows.map((text) => text.split("\n")[0].trim())).toEqual(["專屬信件", "詳情", "日程", "誰會來", "帶點什麼", "公告", "留言", "相簿", "倒數", "Registry"]);
   await expect(sheet.getByRole("button", { name: "將相簿上移" })).toBeVisible();
   await expect(sheet.getByRole("button", { name: "將相簿下移" })).toBeVisible();
   const add = sheet.getByRole("region", { name: "新增區塊" });

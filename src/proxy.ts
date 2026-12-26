@@ -3,7 +3,8 @@ import { getAuth } from "@/auth/auth";
 import { eventLinkExists, findHostEvent } from "@/events/repository";
 import { isSlug } from "@/events/slug";
 import { findCoHostLink } from "@/hosts/repository";
-import { findHostInvitation, isOperator } from "@/instance/repository";
+import { findHostInvitation, hasAccounts, isOperator } from "@/instance/repository";
+import { isSetupToken } from "@/instance/setup-link";
 import { findInviteByToken } from "@/invites/repository";
 import { consume, retryAfter } from "@/rate-limit/rate-limit";
 import { reportableEventExists } from "@/reports/repository";
@@ -15,7 +16,7 @@ import { findByMailToken, findEventForToken } from "@/rsvps/repository";
 // the page, its preview card, and its calendar file, whether the slug belongs to an event, has
 // been retired, or never existed, so that event links cannot be found by trying them. A personal
 // invite link counts as an event link does, so its tokens cannot be found by trying them either
-// (spec, "Personal invite links"). A host invitation link counts as signing up, and a co-host link
+// (spec, "Personal invite links"). A host invitation link and the setup link count as signing up, and a co-host link
 // as signing in; an edit link or a stop link counts as nothing. A refused request gets a page that
 // says so, as 429 with Retry-After.
 //
@@ -34,7 +35,7 @@ export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
   const limit = pathname.startsWith("/e/") || pathname.startsWith("/i/")
     ? "eventPage"
-    : pathname.startsWith("/host-invitation/")
+    : pathname.startsWith("/host-invitation/") || pathname.startsWith("/setup/")
       ? "signUp"
       : pathname.startsWith("/co-host/")
         ? "signIn"
@@ -49,7 +50,7 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/e/:path*", "/i/:path*", "/r/:path*", "/v/:path*", "/m/:path*", "/host-invitation/:path*", "/co-host/:path*", "/events/:path*", "/instance", "/instance/reports"],
+  matcher: ["/e/:path*", "/i/:path*", "/r/:path*", "/v/:path*", "/m/:path*", "/setup/:path*", "/host-invitation/:path*", "/co-host/:path*", "/events/:path*", "/instance", "/instance/reports"],
 };
 
 // A page's notFound() cannot be drawn on the server. React's server renderer has no error
@@ -87,6 +88,9 @@ async function notFoundHere(pathname: string, headers: Headers): Promise<boolean
   // A stop link, at the foot of an email to a guest, that no RSVP, voter or invite has (m/[token]).
   const stopLink = pathname.match(/^\/m\/([^/]+)$/);
   if (stopLink) return !(await findByMailToken(decoded(stopLink[1])));
+  // The setup link, once there is an account, or one that is not it (setup/[token]).
+  const setupLink = pathname.match(/^\/setup\/([^/]+)$/);
+  if (setupLink) return !isSetupToken(decoded(setupLink[1])) || (await hasAccounts());
   // A host invitation link that was never made (host-invitation/[token]); one that is used, revoked,
   // or expired is sent to sign-up, which says so.
   const invitationLink = pathname.match(/^\/host-invitation\/([^/]+)$/);

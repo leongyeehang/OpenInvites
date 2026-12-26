@@ -3,6 +3,7 @@ import { getLocale, getTranslations } from "next-intl/server";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireHost } from "@/auth/session";
+import { bringText } from "@/bring";
 import { PageFooter } from "@/components/page-footer";
 import { ArrangeSheet } from "@/editor/arrange-sheet";
 import { DesignSheets } from "@/editor/design-sheets";
@@ -86,7 +87,7 @@ export default async function EditorPage({ params, searchParams }: PageProps<"/e
   if (!event) notFound();
   // Where a duplicate came from, said only when the host can see that event themselves.
   const source = typeof from === "string" ? await findHostEvent(host.id, from) : undefined;
-  const [questions, answerCounts, counts, limits, upload, hosts, editor, schedule, album, switches] = await Promise.all([
+  const [questions, answerCounts, counts, limits, upload, hosts, editor, schedule, album, switches, bring] = await Promise.all([
     listQuestions(event.id),
     countAnswersByQuestion(event.id),
     countRsvpsByEvent([event.id]),
@@ -97,6 +98,7 @@ export default async function EditorPage({ params, searchParams }: PageProps<"/e
     listSchedule(event.id),
     albumTotals(event.id),
     siteFeatures(),
+    bringText(event.id),
   ]);
   // What the operator has switched on (M8 ticket 01): the Settings sheet leaves out the rest.
   const features = { album: featureOn(switches, "album"), videos: featureOn(switches, "videos") };
@@ -173,6 +175,7 @@ export default async function EditorPage({ params, searchParams }: PageProps<"/e
                   hosts: can(event.role, "manageCoHosts"),
                   invites: can(event.role, "guests"),
                   duplicate: can(event.role, "duplicate"),
+                  albumHidden: features.album && event.albumEnabled && event.albumVisibility !== "replied",
                   wall: features.album && event.albumEnabled,
                   deletable: can(event.role, "delete"),
                   rsvps,
@@ -222,6 +225,7 @@ export default async function EditorPage({ params, searchParams }: PageProps<"/e
                       voting={<VotingSettings event={event} />}
                       questions={questions}
                       answerCounts={answerCounts}
+                      bring={bring}
                     />
                   </>
                 }
@@ -232,7 +236,7 @@ export default async function EditorPage({ params, searchParams }: PageProps<"/e
           <PosterLayout
             event={{ ...event, hostName: hosts[0]?.name ?? "" }}
             hosts={hosts.map((each) => each.name)}
-            sections={await previewSections(arrangement, event.theme.layout, sectionSwitches, <EditorDetails details={details} timeZones={timeZones()} />, { album: features.album }, dated !== undefined)}
+            sections={await previewSections(arrangement, event.theme.layout, sectionSwitches, <EditorDetails details={details} timeZones={timeZones()} />, { album: features.album }, dated !== undefined, bring !== "")}
             edit={{
               title: {
                 full: <EditableTitle eventId={event.id} title={event.title} compact={false} />,

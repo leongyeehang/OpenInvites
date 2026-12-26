@@ -62,7 +62,7 @@ import { StyleGlyph } from "./style-glyphs";
 type Arranged = { arrangement: Arrangement; switches: Switches };
 
 // The hint under a row's name, which also describes its switch.
-const HINTS = { letter: "letterHint", comments: "commentsHint", album: "albumHint", countdown: "countdownHint" } as const;
+const HINTS = { letter: "letterHint", comments: "commentsHint", album: "albumHint", countdown: "countdownHint", bring: "bringHint" } as const;
 
 // A heading is sent this long after the host's last key, as the Settings sheet sends a capacity.
 const DEBOUNCE = 600;

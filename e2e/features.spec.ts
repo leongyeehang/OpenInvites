@@ -3,7 +3,7 @@ import sharp from "sharp";
 import { expectNoSeriousViolations } from "./axe";
 import { createDraft, editSettings, openArrange, openSettings, publishInEditor, savedAfter, toEditor } from "./events";
 import { dismissOperatorWelcome, newHost, signUp, verifyEmail } from "./hosts";
-import { recreate } from "./instances";
+import { recreate, setupLink } from "./instances";
 import { closeReply } from "./reply";
 import { clientAddress, expect, test, type APIRequestContext, type Browser, type Locator, type Page } from "./test";
 
@@ -87,7 +87,7 @@ test("the operator switches the album off: hosts and guests are not shown it, an
   test.slow();
   operator = await (await browser.newContext()).newPage();
   const host = newHost("features");
-  await signUp(operator, host);
+  await signUp(operator, host, setupLink("app-fresh"));
   await dismissOperatorWelcome(operator);
   await verifyEmail(operator, request, host.email);
   const link = await createDraft(operator, PAST);

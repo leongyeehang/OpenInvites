@@ -1,4 +1,6 @@
-import { readFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { dirname, join } from "node:path";
+import { pathToFileURL } from "node:url";
 import sharp from "sharp";
 import { expectNoSeriousViolations } from "./axe";
 import { createPublished, openMore, openSettings } from "./events";
@@ -124,6 +126,56 @@ test("the hosts, and nobody else, download the whole album and the guest list", 
   await Promise.all([host.context.close(), other.context.close(), priya.context().close()]);
 });
 
+test("the hosts download a keepsake that opens without the site, with nothing private in it", async ({ browser, request }, info) => {
+  test.slow();
+  const host = await createPublished(browser, request, "keepsake", { ...PAST, location: "The town hall", description: "Come & dance", askEmail: true });
+  const id = host.page.url().split("/").pop()!;
+  const email = newHost("keepsake-priya").email;
+  const priya = await guestGoing(browser, host.link, "Priya <Nair>", email);
+  await add(priya, await photo("garden.jpg", "#2f6b3a"));
+  await priya.getByLabel("Add a comment").fill("What a night!");
+  await priya.getByRole("button", { name: "Post" }).click();
+  await expect(priya.getByText("What a night!")).toBeVisible({ timeout: 15_000 });
+
+  const [zip] = await Promise.all([host.page.waitForEvent("download"), (await openMore(host.page)).getByRole("link", { name: "Download a keepsake" }).click()]);
+  expect(zip.suggestedFilename()).toBe("Ada’s garden party keepsake.zip");
+  const archive = await readFile((await zip.path())!);
+  expect(namesIn(archive)).toEqual(["index.html", "photos/001 Priya Nair.webp"]);
+
+  // Unpacked and opened as a file, with no network at all.
+  const folder = info.outputPath("keepsake");
+  let at = 0;
+  while (archive.readUInt32LE(at) === 0x04034b50) {
+    const [size, named, extra] = [archive.readUInt32LE(at + 18), archive.readUInt16LE(at + 26), archive.readUInt16LE(at + 28)];
+    const file = join(folder, archive.toString("utf8", at + 30, at + 30 + named));
+    await mkdir(dirname(file), { recursive: true });
+    await writeFile(file, archive.subarray(at + 30 + named + extra, at + 30 + named + extra + size));
+    at += 30 + named + extra + size;
+  }
+  const context = await browser.newContext({ offline: true });
+  const page = await context.newPage();
+  await page.goto(pathToFileURL(join(folder, "index.html")).href);
+  await expect(page.getByRole("heading", { level: 1, name: "Ada’s garden party" })).toBeVisible();
+  for (const words of ["The town hall", "Come & dance", "What a night!"]) await expect(page.getByText(words)).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Who said they were going" }).locator("..")).toContainText("Priya <Nair>");
+  const kept = page.getByRole("img", { name: "A photo added by Priya <Nair>" });
+  await kept.scrollIntoViewIfNeeded();
+  await expect.poll(() => kept.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(1000);
+  expect(await page.content()).not.toContain(email);
+  await expectNoSeriousViolations(page, "the keepsake");
+  await context.close();
+
+  // What the host keeps from guests stays out of what they may pass on.
+  sql(`update event set album_uploader_names = 'never', guest_list_visibility = 'hidden', comments_enabled = false where id = '${id}'`);
+  const kept2 = await (await host.page.request.get(`/api/events/${id}/keepsake.zip`)).body();
+  expect(namesIn(kept2)).toEqual(["index.html", "photos/001.webp"]);
+  expect(kept2.toString("utf8")).toContain("A photo from the album");
+  for (const words of ["Priya", "What a night!"]) expect(kept2.toString("utf8")).not.toContain(words);
+
+  for (const who of [request, priya.request]) expect((await who.get(`/api/events/${id}/keepsake.zip`)).status()).toBe(404);
+  await Promise.all([host.context.close(), priya.context().close()]);
+});
+
 test("the photo wall shows a photo soon after a guest adds it, with the code to add more", async ({ browser, request }) => {
   test.slow();
   const host = await createPublished(browser, request, "photo-wall", PAST);
@@ -164,7 +216,9 @@ test("the guests who came are written to the morning after with the way to the a
   expect(mail.Subject).toBe("Photos from Ada’s garden party");
   const text = await mailText(request, mail);
   expect(text).toContain("There is # photo".replace("#", "1"));
-  expect(text).toContain(host.link);
+  // The path alone: `app-social` shares this database, and whichever clock comes first writes the
+  // email with its own address.
+  expect(text).toContain(new URL(host.link).pathname);
   expect(sql(`select follow_up_sent_at is not null from event where id = '${id}'`).trim()).toBe("t");
   await Promise.all([host.context.close(), priya.context().close()]);
 });
