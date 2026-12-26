@@ -1,7 +1,6 @@
 # OpenInvites 0.10.0
 
-Draft of the GitHub release note for tag v0.10.0, for the maintainer to paste when the release is
-published (docs/releasing.md). Nothing here is tagged or published yet.
+The GitHub release note for tag v0.10.0 (docs/releasing.md).
 
 **Less to chase.** This release is about what a host does between sending the invitation and the
 day, and about keeping the day afterwards.
