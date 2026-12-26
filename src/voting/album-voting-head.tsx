@@ -112,15 +112,15 @@ export function AlbumVotingHead({
   // Reopen voting, asking first while a tie-break has been held.
   const reopen = <ReopenVoting eventId={eventId!} tiebreak={tiebreakHeld(awards)} run={run} button={(press) => button(hosts("reopen"), press)} />;
   const picker = (awards.length > 1 || whole) && <AwardPicker awards={awards} chosen={chosen} whole={whole} />;
-  // The links to the Announcements page with a message written: that voting is open, and once no
+  // The links to the Updates page with a message written: that voting is open, and once no
   // award is in a tie-break, the winners.
   const announce = open && (
-    <Link href={`/events/${eventId}/announcements?draft=voting`} className={HOSTS_LINK}>
+    <Link href={`/events/${eventId}/updates?draft=voting`} className={HOSTS_LINK}>
       {hosts("announce")}
     </Link>
   );
   const sendWinners = !open && awards.every((award) => award.stage !== "tiebreak") && (
-    <Link href={`/events/${eventId}/announcements?draft=winners`} className={HOSTS_LINK}>
+    <Link href={`/events/${eventId}/updates?draft=winners`} className={HOSTS_LINK}>
       {t("winners.send")}
     </Link>
   );

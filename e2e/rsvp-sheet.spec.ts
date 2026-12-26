@@ -6,7 +6,7 @@ import { createPublished, expectReplies, nextUp } from "./events";
 // of the screen (M4 ticket 03). The guest drives the test's own page, so it all runs at 390
 // pixels in the mobile project and at desktop width in the other.
 
-const EVENT = { title: "Ada’s birthday", start: "2027-03-06T19:00", plusOnes: "2" } as const;
+const EVENT = { title: "Ada’s birthday", start: "2027-03-06T19:00", plusOnes: "2", email: "none" } as const;
 
 // While the sheet is open the page behind it is hidden from assistive technology, so the page's
 // own controls are found including hidden ones.

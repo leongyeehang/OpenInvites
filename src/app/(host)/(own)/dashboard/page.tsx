@@ -36,6 +36,8 @@ import type { Theme } from "@/themes/theme";
 import { findEventUploads } from "@/uploads/repository";
 import { themeUpload } from "@/uploads/uploads";
 import { OperatorWelcome } from "./operator-welcome";
+import { eventPage } from "@/workspace/paths";
+import { peopleSearch } from "@/workspace/people";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("Host.dashboard");
@@ -121,11 +123,11 @@ export default async function DashboardPage() {
 
 // Where each line is dealt with.
 const WAITING_AT: Record<WaitingKind, (event: ShelfEvent) => string> = {
-  failedMail: ({ id }) => `/events/${id}/guests`,
-  toApprove: ({ id }) => `/events/${id}/guests`,
+  failedMail: ({ id }) => eventPage(id, "people"),
+  toApprove: ({ id }) => `${eventPage(id, "people")}${peopleSearch({ show: "pending" })}`,
   photos: (event) => `${eventPath(event)}#album-heading`,
   untold: ({ id }) => `/events/${id}`,
-  unanswered: ({ id }) => `/events/${id}/invites`,
+  unanswered: ({ id }) => `${eventPage(id, "people")}${peopleSearch({ show: "noReply" })}`,
 };
 
 // What waits for the host (dashboard/waiting.ts), in one glass panel: each event by its title, with a
@@ -221,10 +223,10 @@ function FirstInvitation({ theme, t }: { theme: Theme; t: Translate }) {
 const button = "inline-flex h-10 flex-1 items-center justify-center rounded-full px-4 text-sm font-semibold outline-none focus-visible:ring-3 focus-visible:ring-ring/50";
 
 // The next event: its poster, when it is, how its replies stand and what needs the host, and the
-// three pages a host goes to most, in one glass panel with its heading. On a phone the poster is
+// three pages a host goes to most, in one glass panel with its heading; the poster leads to its Overview. On a phone the poster is
 // above; from md it is beside, and the replies become large figures. Its links keep their fills
 // hovered, which their words are proven on, and show the hover by an edge in their words' colour:
-// Guests is a default button, which the site page's scope edges (globals.css); Edit and Share are
+// People is a default button, which the site page's scope edges (globals.css); Edit and Invite are
 // drawn by hand in the secondary fill and edge themselves, as the scope proves no hover for a
 // secondary button yet (docs/contributing/backgrounds.md, "Every other page").
 function NextUp({ event, upload, t, locale }: { event: ShelfEvent; upload: ThemeUpload | null; t: Translate; locale: string }) {
@@ -278,12 +280,12 @@ function NextUp({ event, upload, t, locale }: { event: ShelfEvent; upload: Theme
             )}
             <div className="mt-auto flex gap-2">
               <Button asChild className="h-10 flex-1 rounded-full border-0 px-4 font-semibold">
-                <Link href={`/events/${event.id}/guests`}>{t("guests")}</Link>
+                <Link href={eventPage(event.id, "people")}>{t("guests")}</Link>
               </Button>
-              <Link href={`/events/${event.id}`} className={cn(button, "bg-secondary text-secondary-foreground hover:inset-ring hover:inset-ring-secondary-foreground")}>
+              <Link href={eventPage(event.id, "edit")} className={cn(button, "bg-secondary text-secondary-foreground hover:inset-ring hover:inset-ring-secondary-foreground")}>
                 {t("edit")}
               </Link>
-              <Link href={`/events/${event.id}/share`} className={cn(button, "bg-secondary text-secondary-foreground hover:inset-ring hover:inset-ring-secondary-foreground")}>
+              <Link href={eventPage(event.id, "invite")} className={cn(button, "bg-secondary text-secondary-foreground hover:inset-ring hover:inset-ring-secondary-foreground")}>
                 {t("share")}
               </Link>
             </div>

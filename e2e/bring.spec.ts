@@ -97,7 +97,7 @@ test("a thing renamed, or taken off and put back, keeps who brings it, and a dup
   await expect(thing(priya, "Cake")).toContainText("1 needed");
 
   await openMore(host.page);
-  await host.page.getByRole("button", { name: "Duplicate" }).click();
+  await host.page.getByRole("button", { name: "Make a copy" }).click();
   await expect(host.page).toHaveURL(/\?from=/, { timeout: 15_000 });
   const settings = await openSettings(host.page);
   await expect(settings.getByLabel("What guests can bring")).toHaveValue("Salad\nSoft drinks\nCake");

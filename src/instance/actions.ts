@@ -24,6 +24,7 @@ import { parseHomePage, type HomePageField } from "./home";
 import { parseLimits } from "./limits";
 import { isRegistrationMode } from "./registration";
 import { createHostInvitation, markOperatorWelcomed, revokeHostInvitation, setHomePage, setInstanceLimits, setRegistrationMode, setVideoFourKCopy, setVideoProcessing, videoProcessing } from "./repository";
+import { redrawEvent } from "@/workspace/redraw";
 
 // Every action here is the operator's alone; anyone else is told the page does not exist.
 
@@ -182,7 +183,8 @@ export async function clearAlbumAsOperatorAction(eventId: string): Promise<void>
   if (!found) return;
   const went = await emptyAlbum(found.id);
   await notifyHostsOfClearedAlbum(found, went);
-  for (const path of ["/instance", `/events/${found.id}`, "/dashboard", ...eventPaths(found)]) revalidatePath(path);
+  redrawEvent(found.id);
+  for (const path of ["/instance", "/dashboard", ...eventPaths(found)]) revalidatePath(path);
 }
 
 // The stray-file check (storage/strays.ts): what the check found, or what a removal did.

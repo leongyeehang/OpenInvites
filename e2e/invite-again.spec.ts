@@ -1,10 +1,10 @@
 import { expectNoSeriousViolations } from "./axe";
-import { createDraft, createPublished, publishInEditor } from "./events";
+import { home, createDraft, createPublished, openPerson, publishInEditor } from "./events";
 import { allMailTo, mailText, newHost } from "./hosts";
 import { closeReply } from "./reply";
 import { clientAddress, expect, test } from "./test";
 
-// Inviting past guests again (0.10): on a new event's Invites, the host picks an earlier event of
+// Inviting past guests again (0.10): on a new event's Invite people, the host picks an earlier event of
 // theirs and ticks whom to invite. Nobody this event has already is offered, nothing is sent, and a
 // guest who stopped email comes without their address.
 
@@ -41,7 +41,7 @@ test("the guests of an earlier event are invited to the next, but for the addres
   await createDraft(page, { title: "Ada’s next supper", start: "2027-06-05T19:00", plusOnes: "0" });
   const manage = page.url();
   await publishInEditor(page);
-  await page.goto(`${manage}/invites`);
+  await page.goto(`${home(manage)}/invite`);
   await page.getByLabel("Invite guests from an earlier event").selectOption({ label: "Ada’s supper · March 6, 2027" });
   await page.getByRole("button", { name: "Show guests" }).click();
   const list = page.getByRole("list", { name: "Guests to invite again" });
@@ -55,10 +55,9 @@ test("the guests of an earlier event are invited to the next, but for the addres
   await page.getByRole("button", { name: "Make 2 links" }).click();
   await expect(page.getByRole("status").filter({ hasText: "Made 2 links." })).toBeVisible({ timeout: 15_000 });
   await expect(list.getByRole("listitem")).toHaveCount(1);
-  const row = (name: string) => page.getByRole("listitem").filter({ has: page.getByText(name, { exact: true }) }).filter({ hasText: "/i/" });
-  await expect(row("Priya Nair")).toContainText(guests[0].email);
-  await expect(row("Mei Lin")).not.toContainText("@");
   // Made, and not sent: only Priya can be sent one.
   await expect(page.getByRole("button", { name: "Send to everyone not yet sent (1)" })).toBeVisible();
+  await expect(await openPerson(page, "Priya Nair")).toContainText(guests[0].email);
+  await expect(await openPerson(page, "Mei Lin")).not.toContainText("@");
   await host.context.close();
 });

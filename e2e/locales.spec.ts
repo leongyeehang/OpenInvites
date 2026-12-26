@@ -1,20 +1,6 @@
 import sharp from "sharp";
 import { clientAddress, expect, test, type Browser, type Page } from "./test";
-import {
-  addSection,
-  arrange,
-  closeSheets,
-  createPublished,
-  editSettings,
-  HOUR,
-  itemFromNow,
-  openMore,
-  openRow,
-  savedAfter,
-  setSchedule,
-  utcFromNow,
-  writeLink,
-} from "./events";
+import { addSection, arrange, closeSheets, createPublished, editAlbum, editSettings, home, HOUR, itemFromNow, openAlbum, openMore, openPerson, openRow, openSettings, savedAfter, setSchedule, utcFromNow, writeLink } from "./events";
 import { hostWithShelves } from "./dashboard";
 import { expectHomeIn, openHome } from "./home";
 import { latestMailTo, linkIn, mailCountTo, newHost, OPERATOR, PASSWORD, signIn, signUpVerified } from "./hosts";
@@ -102,9 +88,10 @@ async function goingWithAPlusOne(page: Page, copy: Copy) {
   await expect(page.getByText(copy.summary)).toBeVisible();
   await expect(page.getByText(copy.bringing)).toBeVisible();
   // Offered in the confirmation, in the sheet over the page.
-  const calendar = page.getByRole("dialog").getByRole("link", { name: copy.calendar });
-  await expect(calendar).toHaveCount(1);
-  await expect(calendar).toHaveAttribute("href", /\/calendar\.ics$/);
+  const calendar = page.getByRole("dialog").locator('[data-slot="calendar"]');
+  await expect(calendar.locator("summary")).toHaveText(copy.calendar);
+  await calendar.locator("summary").click();
+  await expect(calendar.getByRole("link").first()).toHaveAttribute("href", /\/calendar\.ics$/);
 }
 
 for (const [acceptLanguage, locale] of [
@@ -208,14 +195,14 @@ test("a guest whose browser asks for zh-CN replies on the Broadsheet's ballot in
   await expect(page.getByText(COPY["zh-Hans"].done)).toBeVisible();
   await expect(page.getByText(COPY["zh-Hans"].summary)).toBeVisible();
   await expect(page.getByText(COPY["zh-Hans"].bringing)).toBeVisible();
-  await expect(page.getByRole("link", { name: COPY["zh-Hans"].calendar })).toHaveAttribute("href", /\/calendar\.ics$/);
+  await expect(page.locator('[data-slot="calendar"] summary')).toHaveText(COPY["zh-Hans"].calendar);
   await page.context().close();
   await host.context.close();
 });
 
 test("a guest whose browser asks for zh-TW replies in the Thread's conversation in Traditional Chinese", async ({ browser, request }) => {
   test.slow();
-  const host = await createPublished(browser, request, "locale-thread", { ...EVENT, layout: "Thread" });
+  const host = await createPublished(browser, request, "locale-thread", { ...EVENT, layout: "Thread", email: "none" });
   const page = await guestWithBrowserIn(browser, "zh-TW,zh;q=0.9");
   await page.goto(host.link);
   await expect(page.locator("html")).toHaveAttribute("lang", "zh-Hant");
@@ -236,7 +223,7 @@ test("a guest whose browser asks for zh-TW replies in the Thread's conversation 
 
   await expect(page.locator('[data-slot="done"]')).toContainText("Priya，記下你啦！好期待見到你。", { timeout: 15_000 });
   await expect(page.getByRole("button", { name: "複製修改連結" })).toBeVisible();
-  await expect(page.getByRole("link", { name: COPY["zh-Hant"].calendar })).toHaveAttribute("href", /\/calendar\.ics$/);
+  await expect(page.locator('[data-slot="calendar"] summary')).toHaveText(COPY["zh-Hant"].calendar);
   await page.context().close();
   await host.context.close();
 });
@@ -245,7 +232,7 @@ test("a guest whose browser asks for zh-TW replies in the Thread's conversation 
 // the Thread's conversation in Simplified Chinese, and the host's guest list shows it.
 test("a guest whose browser asks for zh-CN gives the Thread a phone number the host asked for, and the host's list shows it", async ({ browser, request }) => {
   test.slow();
-  const host = await createPublished(browser, request, "locale-thread-phone", { ...EVENT, layout: "Thread", phone: "optional" });
+  const host = await createPublished(browser, request, "locale-thread-phone", { ...EVENT, layout: "Thread", email: "none", phone: "optional" });
   const page = await guestWithBrowserIn(browser, "zh-CN,zh;q=0.9");
   await page.goto(host.link);
   await expect(page.locator("html")).toHaveAttribute("lang", "zh-Hans");
@@ -261,8 +248,8 @@ test("a guest whose browser asks for zh-CN gives the Thread a phone number the h
   await page.getByRole("button", { name: "只有我", exact: true }).click();
   await expect(page.locator('[data-slot="done"]')).toContainText("Priya", { timeout: 15_000 });
 
-  await host.page.goto(`${host.page.url()}/guests`);
-  await expect(host.page.getByRole("region", { name: /^Going/ }).getByText("(02) 555-1234", { exact: true })).toBeVisible();
+  const panel = await openPerson(host.page, "Priya", "going");
+  await expect(panel.getByText("(02) 555-1234", { exact: true })).toBeVisible();
   await page.context().close();
   await host.context.close();
 });
@@ -296,23 +283,22 @@ test("a host makes a personal invite link in Traditional Chinese", async ({ brow
   test.slow();
   const host = await createPublished(browser, request, "locale-invites", EVENT);
   const page = host.page;
-  await page.goto(`${page.url()}/invites`);
+  await page.goto(`${home(page.url())}/invite`);
   await page.getByRole("contentinfo").getByRole("form", { name: "Language" }).getByRole("button", { name: "繁體中文" }).click();
   await expect(page.locator("html")).toHaveAttribute("lang", "zh-Hant");
-  await expect(page.getByRole("heading", { level: 1, name: "專屬邀請" })).toBeVisible();
-  await expect(page.getByText("還沒有專屬邀請。")).toBeVisible();
+  await expect(page.getByRole("heading", { level: 2, name: "依姓名邀請" })).toBeVisible();
 
   await page.getByLabel("名字", { exact: true }).fill("林美");
   await page.getByRole("button", { name: "產生連結" }).click();
   await expect(page.getByRole("status")).toHaveText("已為 林美 產生連結。", { timeout: 15_000 });
-  const row = page.getByRole("listitem").filter({ hasText: "林美" });
+  const row = await openPerson(page, "林美");
   await expect(row.getByText("未開啟", { exact: true })).toBeVisible();
   await expect(row.getByRole("button", { name: "複製給 林美 的連結" })).toBeVisible();
   await row.getByRole("button", { name: "刪除給 林美 的專屬邀請" }).click();
   const dialog = page.getByRole("alertdialog", { name: "要刪除給 林美 的專屬邀請嗎？" });
   await expect(dialog.getByText("連結會失效。透過它送出的回覆會保留在賓客名單上。")).toBeVisible();
   await dialog.getByRole("button", { name: "刪除專屬邀請" }).click();
-  await expect(page.getByText("還沒有專屬邀請。")).toBeVisible({ timeout: 15_000 });
+  await expect(page.locator('[data-slot="people"]')).toHaveCount(0, { timeout: 15_000 });
   await host.context.close();
 });
 
@@ -343,7 +329,7 @@ test("a visitor whose browser asks for zh-TW reads sign-in and the locked page i
 
   const host = await createPublished(browser, request, "locale-locked", EVENT);
   await editSettings(host.page, (sheet) =>
-    sheet.getByRole("group", { name: "Guests", exact: true }).getByLabel("Invite-only: only people on the invite list can open the invitation", { exact: true }).check(),
+    sheet.getByLabel("Only people you invite", { exact: true }).check(),
   );
   await page.goto(host.link);
   await expect(page.getByRole("heading", { level: 1, name: "一份私人邀請" })).toBeVisible();
@@ -467,31 +453,34 @@ test("a host whose browser asks for zh-CN lists a schedule, sets the album and i
   await page.keyboard.press("Escape");
   await expect(schedule).toBeHidden();
 
-  // The Settings sheet: the Album group, and Invite-only in the Guests group, turned on.
-  await page.getByRole("navigation", { name: "设计邀请" }).getByRole("button", { name: "设置" }).click();
-  const settings = page.getByRole("dialog", { name: "设置" });
-  const album = settings.getByRole("group", { name: "相册", exact: true });
+  // The Album tab, and Invite-only in Settings, turned on.
+  const album = await openAlbum(page);
+  await expect(page.getByRole("navigation", { name: "这个活动" }).getByRole("link")).toHaveText(["概览", "宾客", "动态", "相册", "设置"]);
   await expect(album.getByLabel("谁可以看到相册")).toContainText("回复参加的宾客");
   await expect(album.getByLabel("照片须经批准才会显示")).toBeVisible();
-  await savedAfter(page, () => settings.getByRole("group", { name: "宾客", exact: true }).getByLabel("仅限受邀者：只有邀请名单上的人才能打开邀请", { exact: true }).check());
-  await settings.getByRole("link", { name: "管理邀请名单" }).click();
+  const settings = await openSettings(page);
+  await savedAfter(page, () => settings.getByRole("radio", { name: "只有你邀请的人", exact: true }).check());
+  await page.getByRole("link", { name: "邀请宾客", exact: true }).click();
 
-  // The Invites page: the banner, personal letters, and a row its link alone opens.
-  await expect(page.getByRole("heading", { level: 1, name: "专属邀请" })).toBeVisible();
+  // Invite people: the banner, personal letters, and someone whose link alone opens it.
+  await expect(page.getByRole("heading", { level: 1, name: "邀请宾客" })).toBeVisible();
   await expect(page.getByText("已开启“仅限受邀者”：只有名单上的人才能打开邀请。")).toBeVisible();
   await page.getByRole("checkbox", { name: "专属信件" }).click();
   await expect(page.getByRole("textbox", { name: "信件", exact: true })).toBeVisible({ timeout: 15_000 });
   await page.getByLabel("名字", { exact: true }).fill("林美");
   await page.getByRole("button", { name: "生成链接" }).click();
-  const lin = page.getByRole("listitem").filter({ hasText: "林美" });
+  await expect(page.getByRole("status").filter({ hasText: "林美" })).toBeVisible({ timeout: 15_000 });
+  const lin = await openPerson(page, "林美");
   await expect(lin.getByText("任何拿到这个链接的人都能打开邀请", { exact: true })).toBeVisible({ timeout: 15_000 });
 
   // An invitation sent and stopped: its stop link then says so.
   const meiEmail = newHost("locale-m6-mei").email;
+  await page.goto(`${home(page)}/invite`);
   await page.getByLabel("名字", { exact: true }).fill("王美");
   await page.getByLabel("邮箱", { exact: true }).fill(meiEmail);
   await page.getByRole("button", { name: "生成链接" }).click();
-  const mei = page.getByRole("listitem").filter({ hasText: "王美" });
+  await expect(page.getByRole("status").filter({ hasText: "王美" })).toBeVisible({ timeout: 15_000 });
+  const mei = await openPerson(page, "王美");
   await mei.getByRole("button", { name: "把邀请发送给 王美" }).click();
   await expect(mei.getByRole("status")).toHaveText("已把邀请发送给 王美。", { timeout: 15_000 });
   await expect.poll(() => mailCountTo(request, meiEmail), { timeout: 30_000 }).toBe(1);
@@ -517,11 +506,9 @@ test("an invitee whose browser asks for zh-TW opens an invite-only event, reads 
   const editor = host.page.url();
   const meiEmail = newHost("locale-m6-guest-mei").email;
   await setSchedule(host.page, [itemFromNow("Welcome drinks", -2 * HOUR, -HOUR), itemFromNow("Lunch", -HOUR / 2), itemFromNow("Garden games", 2 * HOUR)]);
-  await editSettings(host.page, async (sheet) => {
-    await sheet.getByRole("group", { name: "Album", exact: true }).getByLabel("Approve photos before they’re shown").check();
-    await sheet.getByRole("group", { name: "Guests", exact: true }).getByLabel("Invite-only: only people on the invite list can open the invitation", { exact: true }).check();
-  });
-  await host.page.goto(`${editor}/invites`);
+  await editAlbum(host.page, (sheet) => sheet.getByLabel("Approve photos before they’re shown").check());
+  await editSettings(host.page, (sheet) => sheet.getByLabel("Only people you invite", { exact: true }).check());
+  await host.page.goto(`${home(editor)}/invite`);
   await host.page.getByRole("checkbox", { name: "Personal letters" }).click();
   await expect(host.page.getByRole("textbox", { name: "Letter", exact: true })).toBeVisible({ timeout: 15_000 });
   await host.page.getByLabel("Name", { exact: true }).fill("Mei");
@@ -635,8 +622,7 @@ test("a host and a guest whose browsers ask for zh-TW start and read the album v
   const page = await hostContext.newPage();
   await page.goto(editor);
   await expect(page.locator("html")).toHaveAttribute("lang", "zh-Hant");
-  await page.getByRole("navigation", { name: "設計邀請" }).getByRole("button", { name: "設定" }).click();
-  const block = page.getByRole("dialog", { name: "設定" }).getByRole("group", { name: "相簿投票", exact: true });
+  const block = (await openAlbum(page)).getByRole("group", { name: "相簿投票", exact: true });
   await expect(block).toHaveAttribute("data-slot", "voting-block");
   await savedAfter(page, () => block.getByRole("group", { name: "獎項", exact: true }).getByRole("button", { name: "最佳照片", exact: true }).click());
   await savedAfter(page, () => block.getByRole("button", { name: "開始投票" }).click());

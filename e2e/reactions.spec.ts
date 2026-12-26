@@ -91,8 +91,11 @@ test("guests and the host react to a comment, see each other's counts and names,
   await host.page.reload();
   await react(host.page, commentSaying(host.page, "Welcome, everyone!"), "Heart");
   await expect(commentSaying(host.page, "Welcome, everyone!").getByRole("button", { name: /^Heart, / })).toHaveAccessibleName("Heart, 1 reaction, you reacted");
-  await mei.reload();
-  await expect(atMei.getByRole("button", { name: /^Heart, / })).toHaveAccessibleName("Heart, 1 reaction", { timeout: 15_000 });
+  // The host's press shows at once and is stored a moment later, so the page is read until it has it.
+  await expect(async () => {
+    await mei.reload();
+    await expect(atMei.getByRole("button", { name: /^Heart, / })).toHaveAccessibleName("Heart, 1 reaction", { timeout: 2_000 });
+  }).toPass({ timeout: 20_000 });
   expect(await whoReacted(mei, atMei)).toContain(host.name);
 
   // Priya's reply removed takes her reactions with it.

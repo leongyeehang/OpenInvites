@@ -1,4 +1,4 @@
-import { createPublished, type DraftFields, openMore } from "./events";
+import { openPerson, home, createPublished, type DraftFields, openSettings } from "./events";
 import { latestMailTo, linkIn, newHost } from "./hosts";
 import { expect, test } from "./test";
 import { openMyReply } from "./reply";
@@ -54,13 +54,30 @@ test("an event that requires an email and a phone number refuses each left blank
   await host.context.close();
 });
 
+// Reminders are on from the start, so an address is asked for from the start too (event workspace
+// spec, "Setting up and publishing").
+test("a new event asks for an email as optional, and takes a reply without one", async ({ page, browser, request }) => {
+  test.slow();
+  const host = await createPublished(browser, request, "contact-new", PARTY);
+  const settings = await openSettings(host.page);
+  await expect(settings.getByLabel("Email", { exact: true })).toHaveValue("optional");
+  await page.goto(host.link);
+  await page.getByRole("button", { name: "Going" }).click();
+  await page.getByLabel("Your name").fill("Priya Nair");
+  await expect(page.getByLabel("Email")).not.toHaveAttribute("aria-required");
+  await page.getByRole("button", { name: "Continue" }).click();
+  await page.getByRole("button", { name: "Send RSVP" }).click();
+  await expect(page.getByText("You’re going!")).toBeVisible();
+  await host.context.close();
+});
+
 test("a phone number asked for optionally reaches the host's guest list, and the host can change it and give an email", async ({
   page,
   browser,
   request,
 }) => {
   test.slow();
-  const host = await createPublished(browser, request, "contact-phone", { ...PARTY, phone: "optional" });
+  const host = await createPublished(browser, request, "contact-phone", { ...PARTY, email: "none", phone: "optional" });
   const manage = host.page.url();
   const email = newHost("contact-guest").email;
 
@@ -77,20 +94,19 @@ test("a phone number asked for optionally reaches the host's guest list, and the
   await page.getByRole("button", { name: "Send RSVP" }).click();
   await expect(page.getByText("Phone: (02) 555-1234", { exact: true })).toBeVisible();
 
-  await host.page.goto(`${host.page.url()}/guests`);
-  const going = host.page.getByRole("region", { name: /^Going/ });
+  const going = await openPerson(host.page, "Priya Nair", "going");
   await expect(going.getByText("(02) 555-1234", { exact: true })).toBeVisible();
 
   // Told a new number and an email in person, the host puts them on the guest's RSVP, though the
   // form never asked the guest for an email.
   await host.page.getByRole("button", { name: "Edit" }).click();
-  await expect(host.page.getByLabel("Phone number")).toHaveValue("(02) 555-1234");
-  await expect(host.page.getByLabel("Email")).toHaveValue("");
-  await host.page.getByLabel("Phone number").fill("12");
+  await expect(going.getByLabel("Phone number")).toHaveValue("(02) 555-1234");
+  await expect(going.getByLabel("Email")).toHaveValue("");
+  await going.getByLabel("Phone number").fill("12");
   await host.page.getByRole("button", { name: "Save" }).click();
   await expect(host.page.getByText("Enter a phone number of 5 to 20 digits.")).toBeVisible();
-  await host.page.getByLabel("Phone number").fill("+65 8123 0000");
-  await host.page.getByLabel("Email").fill(email);
+  await going.getByLabel("Phone number").fill("+65 8123 0000");
+  await going.getByLabel("Email").fill(email);
   await host.page.getByRole("button", { name: "Save" }).click();
   await expect(host.page.getByText("Saved.")).toBeVisible();
   await expect(going.getByText("+65 8123 0000", { exact: true })).toBeVisible();
@@ -106,8 +122,7 @@ test("a phone number asked for optionally reaches the host's guest list, and the
   // An email the host gave is a guest's email like any other: an announcement reaches it, with the
   // stop link at its foot.
   await host.page.goto(manage);
-  await openMore(host.page);
-  await host.page.getByRole("link", { name: "Announcements" }).click();
+  await host.page.goto(`${home(manage)}/updates`);
   await host.page.getByLabel("Message").fill("Doors open at seven.");
   await host.page.getByRole("button", { name: "Send", exact: true }).click();
   await expect(host.page.getByRole("status")).toHaveText("Posted to the event page and emailed to 1 guest.", { timeout: 15_000 });
@@ -123,8 +138,7 @@ test("a phone number asked for optionally reaches the host's guest list, and the
   await page.getByRole("button", { name: "Send RSVP" }).click();
   await expect(page.getByText("You’re a maybe.")).toBeVisible();
   await expect(page.getByText(`We’ll reach you at ${email}.`)).toBeVisible();
-  await host.page.goto(`${manage}/guests`);
-  const maybe = host.page.getByRole("region", { name: /^Maybe/ });
+  const maybe = await openPerson(host.page, "Priya Nair", "maybe");
   await expect(maybe.getByText(email, { exact: true })).toBeVisible();
   await expect(maybe.getByText("+65 8123 0000", { exact: true })).toBeVisible();
 
@@ -147,8 +161,7 @@ test("a guest who stops email with the stop link is given no email by the host, 
   await expect(page.getByText(`We’ll reach you at ${email}.`)).toBeVisible();
 
   // An announcement brings the stop link, and the guest uses it.
-  await openMore(host.page);
-  await host.page.getByRole("link", { name: "Announcements" }).click();
+  await host.page.goto(`${home(manage)}/updates`);
   await host.page.getByLabel("Message").fill("Doors open at seven.");
   await host.page.getByRole("button", { name: "Send", exact: true }).click();
   await expect(host.page.getByRole("status")).toHaveText("Posted to the event page and emailed to 1 guest.", { timeout: 15_000 });
@@ -157,18 +170,17 @@ test("a guest who stops email with the stop link is given no email by the host, 
   await expect(page.getByText("Done. You will get no more email about Ada’s birthday.")).toBeVisible({ timeout: 15_000 });
 
   // The host's list says so in place of the address, and the host's form has no email to fill.
-  await host.page.goto(`${manage}/guests`);
-  const going = host.page.getByRole("region", { name: /^Going/ });
+  const going = await openPerson(host.page, "Priya Nair", "going");
   await expect(going.getByText(stopped, { exact: true })).toBeVisible();
   await expect(going.getByText("+65 9123 4567", { exact: true })).toBeVisible();
   await host.page.getByRole("button", { name: "Edit" }).click();
-  await expect(host.page.getByLabel("Phone number")).toHaveValue("+65 9123 4567");
-  await expect(host.page.getByLabel("Email")).toHaveCount(0);
-  // A save of something else keeps the stop. The row moves to Maybe, its form closing as it goes.
+  await expect(going.getByLabel("Phone number")).toHaveValue("+65 9123 4567");
+  await expect(going.getByLabel("Email")).toHaveCount(0);
+  // A save of something else keeps the stop.
   await host.page.getByLabel("Status").selectOption("maybe");
   await host.page.getByRole("button", { name: "Save" }).click();
-  await expect(host.page.getByRole("heading", { name: /^Maybe \(1\)/ })).toBeVisible();
-  const maybe = host.page.getByRole("region", { name: /^Maybe/ });
+  await expect(host.page.getByText("Saved.")).toBeVisible({ timeout: 15_000 });
+  const maybe = await openPerson(host.page, "Priya Nair", "maybe");
   await expect(maybe.getByText(stopped, { exact: true })).toBeVisible();
 
   // The guest gives the email again themselves, and the host sees it.

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { choicesFrom, MAX_QUESTIONS, parseQuestions, type QuestionDraft } from "./question";
+import { choicesFrom, MAX_QUESTIONS, parseQuestions, withSavedIds, type QuestionDraft } from "./question";
 
 const text: QuestionDraft = { type: "text", prompt: "Any dietary needs?", options: [], required: false };
 const choice: QuestionDraft = { type: "choice", prompt: "Starter?", options: ["Soup", "Salad"], required: true };
@@ -77,5 +77,22 @@ describe("choicesFrom", () => {
     expect(choicesFrom("汤，沙拉、都不要")).toEqual(["汤", "沙拉", "都不要"]);
     // A comma just typed leaves room for the next choice.
     expect(choicesFrom("湯，")).toEqual(["湯", ""]);
+  });
+});
+
+describe("withSavedIds", () => {
+  it("gives a question just saved its id, so that the next save keeps its answers", () => {
+    expect(withSavedIds([text, choice], [{ ...text, id: "a" }, { ...choice, id: "b" }])).toEqual([{ ...text, id: "a" }, { ...choice, id: "b" }]);
+    expect(withSavedIds([{ ...text, prompt: ` ${text.prompt} ` }], [{ ...text, id: "a" }])[0].id).toBe("a");
+  });
+
+  it("never takes an answered question's id for another: one deleted, one asked otherwise, or one already in the list", () => {
+    expect(withSavedIds([{ ...text, prompt: "Bringing anyone?" }], [{ ...text, id: "a" }])[0].id).toBeUndefined();
+    expect(withSavedIds([{ ...text, type: "yesNo" }], [{ ...text, id: "a" }])[0].id).toBeUndefined();
+    expect(withSavedIds([{ ...text, id: "a" }, text], [{ ...text, id: "a" }]).map(({ id }) => id)).toEqual(["a", undefined]);
+  });
+
+  it("gives each of two alike an id of its own", () => {
+    expect(withSavedIds([text, text], [{ ...text, id: "a" }, { ...text, id: "b" }]).map(({ id }) => id)).toEqual(["a", "b"]);
   });
 });

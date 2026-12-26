@@ -115,7 +115,7 @@ export async function countInvites(eventId: string, db: Db = getDb()): Promise<n
 // them, its link's token, when it was opened, when its invitation was sent and whether its guest
 // stopped mail, and the status of the RSVP saved through it, when there is one, and whether its
 // guest stopped mail through that RSVP's link.
-export type ListedInvite = Pick<Invite, "id" | "name" | "email" | "phone" | "letter" | "token" | "openedAt" | "rsvpId" | "sentAt" | "mailStoppedAt"> & {
+export type ListedInvite = Pick<Invite, "id" | "name" | "email" | "phone" | "letter" | "token" | "openedAt" | "rsvpId" | "sentAt" | "mailStoppedAt" | "createdAt"> & {
   status: SavedStatus | null;
   replyMailStoppedAt: Date | null;
 };
@@ -136,6 +136,7 @@ export async function listInvites(eventId: string): Promise<ListedInvite[]> {
       rsvpId: invite.rsvpId,
       sentAt: invite.sentAt,
       mailStoppedAt: invite.mailStoppedAt,
+      createdAt: invite.createdAt,
       status: rsvp.status,
       replyMailStoppedAt: rsvp.mailStoppedAt,
     })
@@ -149,6 +150,28 @@ export async function listInvites(eventId: string): Promise<ListedInvite[]> {
 // and what the email says to them.
 export type SentInvite = Pick<Invite, "id" | "name" | "letter" | "token"> & { email: string; mailToken: string };
 
+// The unanswered invites of these events whose guest has replied all the same, through the event
+// link, as the email they gave says: the rule turning invite-only on ties them by (invite.ts,
+// tieRepliesToInvites), one reply to one invite, but written nowhere, as an email a guest typed is no
+// proof of who they are. They are not chased, counted as unreplied, or sent an invitation in bulk.
+async function answeredByEmail(eventIds: string[], db: Db): Promise<Set<string>> {
+  if (eventIds.length === 0) return new Set();
+  const [replies, unanswered] = await Promise.all([
+    db
+      .select({ id: rsvp.id, email: rsvp.email, eventId: rsvp.eventId })
+      .from(rsvp)
+      .where(and(inArray(rsvp.eventId, eventIds), isNull(rsvp.inviteId), isNotNull(rsvp.email)))
+      .orderBy(asc(rsvp.repliedAt), asc(rsvp.id)),
+    db
+      .select({ id: invite.id, email: invite.email, eventId: invite.eventId })
+      .from(invite)
+      .where(and(inArray(invite.eventId, eventIds), isNull(invite.rsvpId), isNotNull(invite.email)))
+      .orderBy(asc(invite.createdAt), asc(invite.id)),
+  ]);
+  const of = <T extends { eventId: string }>(rows: T[], eventId: string) => rows.filter((row) => row.eventId === eventId);
+  return new Set(eventIds.flatMap((id) => tieRepliesToInvites(of(replies, id), of(unanswered, id)).tied.map(({ inviteId }) => inviteId)));
+}
+
 // Marks these invites of the event as sent now, each given the mail token of its stop link the
 // first time, and kept from then on, so every invitation sent to a guest stops with one link (as
 // an RSVP's, rsvps/repository.ts). Only an invite that can still be emailed is marked, so one whose
@@ -158,6 +181,10 @@ export type SentInvite = Pick<Invite, "id" | "name" | "letter" | "token"> & { em
 // once mail nobody twice, the second finding the rows the first has marked. One statement, so
 // every row is marked or none, and those marked are returned.
 export async function markInvitesSent(eventId: string, ids: string[], now: Date, { unsentOnly = false } = {}, db: Db = getDb()): Promise<SentInvite[]> {
+  if (unsentOnly) {
+    const answered = await answeredByEmail([eventId], db);
+    ids = ids.filter((id) => !answered.has(id));
+  }
   if (ids.length === 0) return [];
   // A fresh token for each row, which keeps it only when it has none.
   const fresh = sql.join(
@@ -182,13 +209,18 @@ export async function markInvitesSent(eventId: string, ids: string[], now: Date,
 }
 
 // The invites of the event whose invitations "Send to everyone not yet sent" sends: with an email,
-// never sent, not replied through, and whose guest has not stopped mail (invite.ts,
-// awaitsInvitation).
+// never sent, not replied through or answered by email, and whose guest has not stopped mail
+// (invite.ts, awaitsInvitation).
 export async function listUnsentInvites(eventId: string): Promise<{ id: string }[]> {
-  return getDb()
-    .select({ id: invite.id })
-    .from(invite)
-    .where(and(eq(invite.eventId, eventId), isNotNull(invite.email), isNull(invite.sentAt), isNull(invite.mailStoppedAt), isNull(invite.rsvpId)));
+  const db = getDb();
+  const [unsent, answered] = await Promise.all([
+    db
+      .select({ id: invite.id })
+      .from(invite)
+      .where(and(eq(invite.eventId, eventId), isNotNull(invite.email), isNull(invite.sentAt), isNull(invite.mailStoppedAt), isNull(invite.rsvpId))),
+    answeredByEmail([eventId], db),
+  ]);
+  return unsent.filter(({ id }) => !answered.has(id));
 }
 
 // The invites whose invitation went out and that nobody has replied through, to be told when what it
@@ -205,12 +237,17 @@ export async function listInvitedUnreplied(eventId: string, db: Db = getDb()): P
 // How many people on the invite list have not replied, for each of these events that has any.
 export async function countUnrepliedByEvent(eventIds: string[]): Promise<Map<string, number>> {
   if (eventIds.length === 0) return new Map();
-  const rows = await getDb()
-    .select({ eventId: invite.eventId, unreplied: sql<number>`count(*)::int` })
-    .from(invite)
-    .where(and(inArray(invite.eventId, eventIds), isNull(invite.rsvpId)))
-    .groupBy(invite.eventId);
-  return new Map(rows.map(({ eventId, unreplied }) => [eventId, unreplied]));
+  const db = getDb();
+  const [rows, answered] = await Promise.all([
+    db
+      .select({ id: invite.id, eventId: invite.eventId })
+      .from(invite)
+      .where(and(inArray(invite.eventId, eventIds), isNull(invite.rsvpId))),
+    answeredByEmail(eventIds, db),
+  ]);
+  const unreplied = new Map<string, number>();
+  for (const { id, eventId } of rows) if (!answered.has(id)) unreplied.set(eventId, (unreplied.get(eventId) ?? 0) + 1);
+  return unreplied;
 }
 
 // What the stop link at the foot of an invitation shows (app/m/[token]): the event's title, the

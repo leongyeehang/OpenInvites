@@ -1,5 +1,5 @@
 import { expect, test, type APIRequestContext, type Browser, type Page } from "./test";
-import { createDraft, openMore, setWhen } from "./events";
+import { home, createDraft, setWhen } from "./events";
 import { dismissOperatorWelcome, MAILPIT, newHost, signUp, signUpVerified, verifyEmail } from "./hosts";
 import { recreate, setupLink } from "./instances";
 
@@ -81,11 +81,10 @@ async function keepAYear(page: Page) {
   await expect(limits.getByText("Saved.")).toBeVisible();
 }
 
-// From the editor's More: its owner makes a co-host link, and a second host, signed up in a
+// From the event's Hosts page: its owner makes a co-host link, and a second host, signed up in a
 // browser of their own, accepts it.
 async function addCoHost(browser: Browser, ownerPage: Page, baseURL: string, signUpHost: (page: Page) => Promise<string>) {
-  await openMore(ownerPage);
-  await ownerPage.getByRole("link", { name: "Hosts", exact: true }).click();
+  await ownerPage.goto(`${home(ownerPage)}/hosts`);
   await ownerPage.getByRole("button", { name: "Make a co-host link" }).click();
   const link = await ownerPage.getByRole("textbox", { name: "Co-host link" }).inputValue();
   const page = await (await browser.newContext({ baseURL })).newPage();
@@ -168,7 +167,7 @@ test("the first host of each instance shares an event with a co-host and dates i
   const notes = noMailHost.url();
   noMailLink = await createDraft(noMailHost, { title: TITLE, start: daysAgo(-365) });
   noMailParty = noMailHost.url();
-  await noMailHost.goto(`${noMailParty}/share`);
+  await noMailHost.goto(`${home(noMailParty)}/settings`);
   await noMailHost.getByRole("textbox", { name: "Custom link" }).fill(CUSTOM);
   await noMailHost.getByRole("button", { name: "Save", exact: true }).click();
   await expect(noMailHost.getByText(new RegExp(`/e/${CUSTOM}$`))).toBeVisible({ timeout: 15_000 });
@@ -220,8 +219,8 @@ test("the first sweep after a restart marks the old events and deletes nothing: 
     const warning = await warningTo(request, email, TITLE);
     expect(thirtyDaysOn.some((day) => warning.includes(`${TITLE} will be deleted on ${day}`))).toBe(true);
     expect(warning).toContain("Events on this site are kept 365 days after they end");
-    expect(warning).toContain("Duplicate");
-    expect(warning).toContain(new URL(party).pathname);
+    expect(warning).toContain("open the event before then and choose Make a copy");
+    expect(warning).toContain(new URL(home(party)).pathname);
   }
 });
 
@@ -302,7 +301,7 @@ test("on the instance with no floor, the next sweep deletes the marked event: it
     await expect(host.getByRole("heading", { name: "Make your first invitation" })).toBeVisible();
   }
   await createDraft(noMailCoHost, { title: "Mei’s picnic", start: "2027-05-01T12:00" });
-  await noMailCoHost.goto(`${noMailCoHost.url()}/share`);
+  await noMailCoHost.goto(`${home(noMailCoHost)}/settings`);
   await noMailCoHost.getByRole("textbox", { name: "Custom link" }).fill(CUSTOM);
   await noMailCoHost.getByRole("button", { name: "Save", exact: true }).click();
   await expect(noMailCoHost.getByText("That link is taken.")).toBeVisible({ timeout: 15_000 });

@@ -179,7 +179,7 @@ once ([ADR-0008](../adr/0008-features-are-modules.md)). Each is on until you swi
 upgraded site included.
 
 - **Album**: guests and hosts add photos to an event's page. Off, no event shows its album or
-  takes photos, the hosts' Settings sheet leaves out its Album group, album reminders wait, and
+  takes photos, an event's pages have no Album tab, album reminders wait, and
   the photos and videos stay where they are and still count toward storage. While it is off nobody
   but you can remove an item (the hosts' Empty album and every Delete refuse; **Clear the album**
   on the Storage card still works), except that deleting the event, or a host deleting their
@@ -272,11 +272,11 @@ has, which was 365 days (a year) unless you changed it. An event ends at its end
 all-day event at the end of its last day, in its own time zone. Drafts and cancelled events are
 counted the same way.
 
-Once an event ended the period less 30 days ago, it is marked to be deleted. Its manage page then
+Once an event ended the period less 30 days ago, it is marked to be deleted. Its Overview then
 says "This event will be deleted on" the day, and the host's dashboard says "Will be deleted on"
 it; with mail, each of its hosts, co-hosts included, is emailed once, with that day, the period,
-that **Duplicate** keeps the event's details for another time, and that its album and guest list can
-be downloaded. Every manage page also names the period.
+that **Make a copy** keeps the event's details for another time, and that its album and guest list can
+be downloaded. The editor's When sheet also names the period.
 An event is deleted once it ended the whole period ago and its mark is at least 30 days old, so
 nothing is ever deleted sooner than 30 days after its hosts were warned, with mail or without.
 Raising the period takes the mark off every event it no longer brings within 30 days of deletion;
@@ -398,7 +398,7 @@ after 1, 5, 15 and 60 minutes, then 4 and 12 hours, which outlasts most mail pro
 evenings. One that no longer holds by then is dropped instead: to a guest who has stopped mail or taken
 back their reply, a reminder of an event that has begun or moved, or anything but the cancellation
 and the hosts' announcements about an event called off. One that still fails is kept, unsent, for 30 days (0.9): the event's hosts see who it was
-for on its Guest list, Invites and Announcements pages, with **Try again** and **Dismiss**, and Site settings'
+for on its People, Invite people and Updates pages, with **Try again** and **Dismiss**, and Site settings'
 **Email** card shows you all of them, with your mail server's own last answer.
 
 Without mail, none of those emails exist: hosts are not asked to verify, and you reset a

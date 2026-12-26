@@ -17,7 +17,7 @@ const plain = (text: string) => text.replace(/[  ]/g, " ");
 async function pollEvent(page: Page, request: Parameters<typeof signUpVerified>[1], label: string) {
   await signUpVerified(page, request, label);
   await page.goto("/events/new");
-  await expect(page).toHaveURL(/\/events\/[0-9a-f-]{36}$/, { timeout: 20_000 });
+  await expect(page).toHaveURL(/\/events\/[0-9a-f-]{36}\/edit$/, { timeout: 20_000 });
   await typeTitle(page, "Ada’s supper");
   await page.getByRole("button", { name: /^When:/ }).click();
   const sheet = page.getByRole("dialog", { name: "When" });
@@ -156,7 +156,7 @@ test("a draft becomes a poll and back, and a date set by hand replaces a poll no
   test.slow();
   await signUpVerified(page, request, "poll-back");
   await page.goto("/events/new");
-  await expect(page).toHaveURL(/\/events\/[0-9a-f-]{36}$/, { timeout: 20_000 });
+  await expect(page).toHaveURL(/\/events\/[0-9a-f-]{36}\/edit$/, { timeout: 20_000 });
   await typeTitle(page, "Ada’s supper");
 
   // Too few candidates are refused beside Done.

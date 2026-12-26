@@ -171,9 +171,9 @@
       "places": "{count} of {capacity, plural, one {# place} other {# places}}",
       "saidGoing": "{count} said Going",
       "datePoll": "Date poll open",
-      "guests": "Guests",
+      "guests": "People",
       "edit": "Edit",
-      "share": "Share",
+      "share": "Invite",
       "cancelled": "Cancelled",
       "draft": "Draft",
       "firstTitle": "Make your first invitation",
@@ -578,11 +578,11 @@
     },
     "retentionWarning": {
       "subject": "{title} will be deleted on {date}",
-      "body": "{title} will be deleted on {date}, with its guest list, its album and everything else about it.\n\nEvents on this site are kept {days, plural, one {# day} other {# days}} after they end; that is the site’s rule for every event.\n\nTo keep the details for another time, open the event before then and choose Duplicate. The copy keeps the details, look, questions and settings, but not the guests. Give it its new date.\n\nTo keep its photos and videos, choose Download the album in the event’s settings. The guest list can be downloaded from its own page.\n\nYour event:\n{url}"
+      "body": "{title} will be deleted on {date}, with its guest list, its album and everything else about it.\n\nEvents on this site are kept {days, plural, one {# day} other {# days}} after they end; that is the site’s rule for every event.\n\nTo keep the details for another time, open the event before then and choose Make a copy. The copy keeps the details, look, questions and settings, but not the guests. Give it its new date.\n\nTo keep its photos and videos, choose Download the album on the event’s Album page. The guest list can be downloaded from People.\n\nYour event:\n{url}"
     },
     "albumReminder": {
       "subject": "Empty or keep the album of {title}?",
-      "body": "You asked to be reminded about the album {days, plural, one {# day} other {# days}} after {title}. It holds {photos, plural, =0 {no photos} one {# photo} other {# photos}} and {videos, plural, =0 {no videos} one {# video} other {# videos}} ({size}).\n\nThis reminder deletes nothing. Open the event and choose Empty the album to free the space, or Keep it.\n\nYour event:\n{url}\n\nTo stop these reminders, choose Never under “Remind me about the album” in the event’s settings."
+      "body": "You asked to be reminded about the album {days, plural, one {# day} other {# days}} after {title}. It holds {photos, plural, =0 {no photos} one {# photo} other {# photos}} and {videos, plural, =0 {no videos} one {# video} other {# videos}} ({size}).\n\nThis reminder deletes nothing. Open the event and choose Empty the album to free the space, or Keep it.\n\nYour event:\n{url}\n\nTo stop these reminders, choose Never under “Remind me about the album” on the event’s Album page."
     },
     "albumCleared": {
       "subject": "The site’s operator cleared the album of {title}",
@@ -649,17 +649,13 @@
       "plusOnesAllowedHint": "How many people one guest may bring.",
       "requirePlusOneNames": "Ask for each plus-one’s name",
       "guests": {
-        "title": "Guests",
         "capacity": "Capacity",
         "capacityHint": "Counts guests who say Going and their plus-ones, as the headcount does. Maybe doesn’t count. Leave empty to take everyone. This site takes up to {max, number} replies per event.",
         "approval": "Approve each guest before they’re on the list",
         "approvalHint": "Guests see the invitation while they wait, but not the comments, and the guest list only if everyone who opens the link can.",
-        "inviteOnly": "Invite-only: only people on the invite list can open the invitation",
-        "inviteOnlyHint": "They prove their email on each device they use; someone with only a phone number gets in by their link. Guests who already replied are added to the list; those with an email prove it once.",
-        "manageInvites": "Manage the invite list"
+        "inviteOnlyHint": "They prove their email on each device they use; someone with only a phone number gets in by their link. Guests who already replied are added to the list; those with an email prove it once."
       },
       "contact": {
-        "title": "Contact details",
         "email": "Email",
         "verifyEmail": "Check the email with a code",
         "verifyEmailHint": "Guests enter a six-digit code we email them before their reply is saved.",
@@ -782,13 +778,11 @@
     },
     "manage": {
       "link": "Event link",
-      "opened": "Opened {count, plural, =1 {once} other {# times}}",
-      "headcountOf": "{count, plural, one {# person} other {# people}} expected of {capacity, plural, one {# place} other {# places}}",
       "deletionDate": "This event will be deleted on {date}.",
       "view": "Open the event page",
       "publish": "Publish",
       "publishHint": "Publishing makes the event link work for anyone who has it.",
-      "duplicate": "Duplicate",
+      "duplicate": "Make a copy",
       "duplicateHint": "Makes a new draft with the same details, look, questions, settings and picture. Replies, invites, co-hosts, comments, announcements and the custom link are not copied.",
       "keepsake": "Download a keepsake",
       "keepsakeHint": "The invitation, the comments, who said they were going, and the photos and videos, as a page that opens on any computer without this site. No email addresses, phone numbers or answers are in it, so you can pass it on.",
@@ -797,8 +791,6 @@
       "duplicatedFrom": "Duplicated from {title}",
       "publishedHint": "Anyone with the link can open the event page. Edits show up there straight away.",
       "draftHint": "Only the hosts can open the link while the event is a draft.",
-      "guests": "Guest list",
-      "invites": "Invites",
       "cancel": "Cancel event",
       "cancelHint": "The page stays up with a notice, and no more RSVPs are taken.",
       "cancelTitle": "Cancel “{title}”?",
@@ -811,9 +803,6 @@
       "deleteTitle": "Delete “{title}”?",
       "deleteText": "{count, plural, =0 {Nobody has replied, so nothing else goes with it. The link stops working.} =1 {One RSVP, and the answers with it, are deleted. The link stops working.} other {# RSVPs, and the answers with them, are deleted. The link stops working.}}",
       "deleteConfirm": "Delete it",
-      "share": "Share",
-      "announcements": "Announcements",
-      "wall": "Photo wall",
       "hosts": "Hosts",
       "coHost": "Co-host",
       "leave": "Leave this event"
@@ -849,8 +838,6 @@
       "resend": "Resend email"
     },
     "share": {
-      "title": "Share this event",
-      "backToEvent": "Back to the event",
       "copy": "Copy link",
       "copied": "Copied",
       "share": "Share…",
@@ -863,7 +850,6 @@
       "resetText": "The link you have shared stops working, and anyone who opens it is told so. You will need to send the new one out.",
       "resetConfirm": "Reset it",
       "customLink": {
-        "title": "Custom link",
         "label": "Custom link",
         "guessable": "Anyone can guess a custom link. The random link stays known only to those you share it with.",
         "save": "Save",
@@ -1018,6 +1004,7 @@
     "cancelledTitle": "This event is cancelled",
     "cancelled": "The host has called it off, so there is nothing to reply to.",
     "addToCalendar": "Add to calendar",
+    "calendarFile": "Apple Calendar, or another app",
     "googleCalendar": "Google Calendar",
     "outlook": "Outlook",
     "followCalendar": "Or have your calendar follow the event, so a change of plan reaches it by itself: <app>in your calendar app</app> or <google>in Google Calendar</google>.",
@@ -1385,8 +1372,6 @@
     "more": "More",
     "toolbar": "Design the invitation",
     "settings": "Settings",
-    "settingsIntro": "Everything a guest doesn’t see. The defaults are ready, so you can publish without opening this.",
-    "emailsAndComments": "Emails and comments",
     "titleLabel": "Event title",
     "titlePlaceholder": "Untitled event",
     "when": "When",
@@ -1464,7 +1449,7 @@
       "audienceAlways": "Everyone with the link",
       "audienceAfterReply": "Guests who have replied",
       "audienceHint": "The hosts always see the whole list.",
-      "letterHint": "Guests you invite personally read the letter you write them on the Invites page.",
+      "letterHint": "Guests you invite personally read the letter you write them under Invite people or in People.",
       "albumHint": "Off, guests see no album and can’t add to it. Nothing in it is deleted.",
       "commentsHint": "Off, guests see no comments and can’t post one.",
       "countdownHint": "On, the countdown leaves When and has a place of its own.",
@@ -1502,7 +1487,7 @@
         "guestsAlways": "Who’s coming, for everyone with the link.",
         "guestsAfterReply": "Who’s coming, for guests who have replied.",
         "bring": "What guests can bring, and who brings it.",
-        "announcements": "What you send from Announcements appears here.",
+        "announcements": "The updates you send appear here.",
         "comments": "Guests who have replied talk here.",
         "album": "Photos and videos from the event, from its start.",
         "countdown": "A countdown to the start, in each guest’s own time.",
@@ -1511,6 +1496,7 @@
       },
       "errors": {
         "unreadable": "That change couldn’t be read. Try again.",
+        "changedMeanwhile": "That changed while this page was open. Reload to see it as it is.",
         "unknownSection": "That section is no longer on the page. Reload to see it as it is.",
         "notOffered": "That section can’t be changed that way.",
         "tooManySections": "A page holds up to 10 Notes and Links sections.",
@@ -1551,14 +1537,6 @@
     }
   },
   "Guests": {
-    "title": "Guest list",
-    "backToEvent": "Back to the event",
-    "headcount": "{count, plural, =0 {No one expected yet} =1 {1 person expected} other {# people expected}}",
-    "headcountOf": "{count, plural, one {# person} other {# people}} expected of {capacity, plural, one {# place} other {# places}}",
-    "counts": "{going} going · {maybe} maybe · {declined} can’t go",
-    "waitlistedCount": "{count} on the waitlist",
-    "pendingCount": "{count} waiting for approval",
-    "empty": "Nobody has replied yet. Share the event link and your guests will appear here.",
     "group": {
       "pending": "Waiting for approval",
       "going": "Going",
@@ -1567,11 +1545,6 @@
       "cant": "Can’t go",
       "declined": "Declined",
       "invited": "Invited"
-    },
-    "nobody": "Nobody.",
-    "invited": {
-      "opened": "Opened",
-      "notOpened": "Not opened"
     },
     "bringing": "Bringing {names}.",
     "plusOnes": "{count, plural, =1 {1 plus-one} other {# plus-ones}}",
@@ -1599,9 +1572,7 @@
     "removeText": "Their RSVP goes, with their comments and every photo and video they added, and their edit link stops working. This cannot be undone.",
     "cancel": "Cancel",
     "confirmRemove": "Remove guest",
-    "live": "This list updates on its own as guests reply.",
     "export": {
-      "download": "Download as a spreadsheet",
       "plusOneNames": "Names of plus-ones",
       "replied": "Replied"
     },
@@ -1638,9 +1609,6 @@
     "close": "Back to the event"
   },
   "Invites": {
-    "title": "Invites",
-    "backToEvent": "Back to the event",
-    "explainer": "Each guest gets a personal invite link: opening it fills in their name, and the email and phone number you give where the event asks for them, and ties their reply to the link, which then works as their edit link. Copy or share each link, or, where this site has mail, email it to them with the invitation.",
     "inviteOnlyBanner": "Invite-only is on: only these people can open the invitation.",
     "inviteOnlyNoMail": "This site cannot send email, so only the people here without an email can get in.",
     "inviteOnlySettings": "Change it in the event’s settings",
@@ -1674,13 +1642,11 @@
       "make": "{count, plural, =0 {Make links} one {Make # link} other {Make # links}}"
     },
     "full": "This event has {max} invites, the most it can have. Delete one to make another.",
-    "empty": "No invites yet.",
     "saveLetter": "Save letter",
     "letterSaved": "Letter saved.",
     "state": {
       "notOpened": "Not opened",
-      "opened": "Opened",
-      "replied": "Replied · {status}"
+      "opened": "Opened"
     },
     "status": {
       "going": "Going",
@@ -1701,7 +1667,6 @@
     "sentCount": "{count, plural, =0 {Everyone with an email has been sent their invitation.} one {Sent # invitation.} other {Sent # invitations.}}",
     "sendWhenPublished": "Invitations can be emailed while the event is published.",
     "stopped": "Stopped email",
-    "delete": "Delete",
     "deleteLabel": "Delete the invite for {name}",
     "deleteTitle": "Delete the invite for {name}?",
     "deleteText": "The link stops working. A reply made with it stays on your guest list.",
@@ -1752,11 +1717,10 @@
     "kept": "Kept from {site} on {date}."
   },
   "Announcements": {
-    "title": "Announcements",
-    "backToEvent": "Back to the event",
-    "explainer": "Everyone who opens the event link can read announcements on the page. The email goes to the guests you pick who gave an email.",
+    "title": "Updates",
+    "explainer": "Everyone who opens the event link can read updates on the page. The email goes to the guests you pick who gave an email.",
     "askEmailHint": "Guests get email only if you ask for their email on the RSVP form.",
-    "noMail": "This site cannot send email, so announcements appear on the event page only.",
+    "noMail": "This site cannot send email, so updates appear on the event page only.",
     "message": "Message",
     "remind": "Send a reminder now",
     "reminderDraft": "A reminder: {title} is coming up.\n\nWhen: {when}{located, select, yes {\nWhere: {location}} other {}}\n\nThe event page:\n{url}",
@@ -1772,24 +1736,24 @@
     "postedNoMail": "Posted to the event page. No email was sent.",
     "sentTo": "Sent to {audience}",
     "delete": "Delete",
-    "deleteLabel": "Delete the announcement from {time}",
-    "deleteTitle": "Delete this announcement?",
+    "deleteLabel": "Delete the update from {time}",
+    "deleteTitle": "Delete this update?",
     "deleteText": "It comes off the event page. Guests who were emailed keep the email.",
     "deleteConfirm": "Delete it",
     "keep": "Never mind",
     "errors": {
       "notFound": "This event no longer exists.",
-      "bodyRequired": "Write the announcement first.",
-      "bodyTooLong": "That announcement is too long. Keep it to 2,000 characters.",
+      "bodyRequired": "Write the update first.",
+      "bodyTooLong": "That update is too long. Keep it to 2,000 characters.",
       "audienceRequired": "Choose who gets the email.",
       "audienceInvalid": "Choose Going, Maybe, or Can’t go.",
-      "tooMany": "Ten announcements is the most an event can carry. Delete one to post another.",
+      "tooMany": "Ten updates is the most an event can carry. Delete one to post another.",
       "tooFast": "You’re going too fast. Try again shortly."
     }
   },
   "Hosts": {
     "title": "Hosts",
-    "backToEvent": "Back to the event",
+    "backToSettings": "Back to settings",
     "explainer": "Co-hosts manage this event with you. They can do everything you can, except delete it or change who its co-hosts are.",
     "host": "Host",
     "coHost": "Co-host",
@@ -2149,5 +2113,220 @@
     "noVotes": "{award}: nobody voted.",
     "more": "{count, plural, other {# more}}",
     "moreAwards": "{count, plural, one {And # more award.} other {And # more awards.}}"
+  },
+  "Workspace": {
+    "frame": {
+      "untitled": "Untitled event",
+      "voting": "Guests are voting on the date",
+      "noDate": "No date yet",
+      "draft": "Draft",
+      "cancelled": "Cancelled",
+      "coHost": "Co-host",
+      "preview": "Preview",
+      "continue": "Continue the invitation",
+      "edit": "Edit invitation",
+      "update": "Write an update",
+      "invite": "Invite people"
+    },
+    "tabs": {
+      "label": "This event",
+      "overview": "Overview",
+      "people": "People",
+      "updates": "Updates",
+      "album": "Album",
+      "settings": "Settings"
+    },
+    "shows": {
+      "all": "All",
+      "pending": "To approve",
+      "going": "Going",
+      "waitlisted": "Waitlist",
+      "maybe": "Maybe",
+      "noReply": "No reply",
+      "cant": "Can’t go",
+      "declined": "Declined"
+    },
+    "overview": {
+      "emptyTitle": "No replies yet",
+      "emptyText": "Replies appear here as they come in.",
+      "coming": "Who is coming",
+      "saidGoing": "Who said they were going",
+      "people": "{count, plural, one {person expected} other {people expected}}",
+      "placesLeft": "{left, plural, =0 {No places left of {capacity}} one {# place left of {capacity}} other {# places left of {capacity}}}",
+      "latest": "Latest replies",
+      "everyone": "See everyone",
+      "plan": "The plan",
+      "changePlan": "Change the plan",
+      "planChanged": "The plan has changed",
+      "pickDate": "See the votes and pick a date",
+      "when": "When",
+      "noDate": "No date yet",
+      "votes": "Guests are voting on the date: {count, plural, =0 {no votes yet} one {# vote so far} other {# votes so far}}",
+      "votesFor": "{option}: {count} yes, {maybe} if need be",
+      "where": "Where",
+      "noPlace": "No place yet",
+      "whoOpens": "Who can open it",
+      "anyone": "Anyone with the link",
+      "onlyInvited": "Only people you invite",
+      "opened": "Opened",
+      "openedTimes": "{count, plural, one {# time} other {# times}}",
+      "answers": "Answers",
+      "answersHint": "From guests who are going.",
+      "yes": "Yes",
+      "no": "No",
+      "moreAnswers": "{count, plural, one {# more answer} other {# more answers}}",
+      "albumHolds": "{photos, plural, one {# photo} other {# photos}} and {videos, plural, one {# video} other {# videos}}",
+      "seeAlbum": "See the album",
+      "manageAlbum": "Album settings",
+      "keep": "Keep the day"
+    },
+    "people": {
+      "filters": "Show",
+      "search": "Search names, emails and phone numbers",
+      "find": "Search",
+      "sort": {
+        "latest": "Latest first",
+        "name": "By name"
+      },
+      "party": "{count, plural, one {# person} other {# people}}",
+      "position": "Number {position}",
+      "more": "Show more ({shown} of {count})",
+      "live": "This list keeps itself up to date.",
+      "download": "Download list",
+      "empty": "Nobody is here yet. People you invite, and everyone who replies, appear here.",
+      "nobody": "Nobody.",
+      "notFound": "Nobody here matches “{q}”.",
+      "close": "Close",
+      "invite": "Their invite",
+      "byEmail": "They replied through the event link, with the email you invited.",
+      "deleteInvite": "Delete the invite",
+      "sendWhenPublished": "Invitations can be emailed while the event is published.",
+      "approveAll": "Approve all {count}",
+      "approveAllTitle": "Approve {count, plural, one {# reply} other {# replies}}?",
+      "approveAllText": "Everyone waiting now goes on the guest list, in the order they replied.",
+      "approveAllCapacity": "They go on the guest list in the order they replied. Once all {capacity} places are taken, the rest join the waitlist.",
+      "approveAllMail": "Guests who gave an email are told.",
+      "approveAllConfirm": "Approve all",
+      "notNow": "Not now",
+      "approvedAll": "{count, plural, =0 {Nobody was waiting.} one {Approved # reply.} other {Approved # replies.}}"
+    },
+    "settings": {
+      "who": "Who can come",
+      "ask": "What guests tell you",
+      "see": "What guests see",
+      "emails": "Emails",
+      "means": "What this means for guests",
+      "whoOpens": "Who can open the invitation",
+      "anyone": "Anyone with the link",
+      "anyoneHint": "Pass the link on however you like.",
+      "invited": "Only people you invite",
+      "guestList": "Who sees who’s coming",
+      "listAlways": "Everyone with the link",
+      "listAfterReply": "Guests who have replied",
+      "listHidden": "Only the hosts",
+      "comments": "Comments",
+      "commentsHint": "Guests who have replied can talk on the event page.",
+      "toGuests": "To guests",
+      "toHosts": "To the hosts",
+      "noMail": "This site cannot send email, so none of these are sent.",
+      "reachNobody": "Guests get none of these: they are not asked for an email.",
+      "askForEmail": "Ask for an email (optional)",
+      "hostsHint": "Co-hosts can do everything here except delete the event and manage hosts.",
+      "manageHosts": "Manage hosts",
+      "event": "The event"
+    },
+    "kinds": {
+      "legend": "The closest kind of event",
+      "party": {
+        "name": "Open party",
+        "hint": "Anyone with the link, one plus-one each. An email is optional.",
+        "hintNoMail": "Anyone with the link, one plus-one each."
+      },
+      "dinner": {
+        "name": "Sit-down dinner",
+        "hint": "12 places, and you approve each guest. One named plus-one each. Asks for an email and dietary needs.",
+        "hintNoMail": "12 places, and you approve each guest. One named plus-one each. Asks for dietary needs."
+      },
+      "celebration": {
+        "name": "Private celebration",
+        "hint": "Only people you invite. One named plus-one each. An email is optional.",
+        "hintNoMail": "Only people you invite. One named plus-one each."
+      },
+      "dietary": "Any dietary needs?"
+    },
+    "publish": {
+      "title": "Publish",
+      "heading": "How should {title} work?",
+      "intro": "Pick the closest one. You can change any of it, now or later.",
+      "publish": "Publish",
+      "after": "Publishing sends nothing. You choose who to invite next.",
+      "back": "Back to the invitation"
+    },
+    "invite": {
+      "published": "{title} is published",
+      "draft": "You can prepare the list now. The links open once you publish.",
+      "share": "Share the link",
+      "shareAnyone": "Anyone who has it can open the invitation and reply.",
+      "shareInvited": "It works only for people on your invite list, who prove their email with a code.",
+      "shareInvitedNoMail": "This site cannot send codes, so this link works only on a device that has already opened the invitation with a personal link.",
+      "byName": "Invite people by name",
+      "byNameHint": "Each person gets a link of their own, with their details filled in. Adding people sends nothing until you press Send.",
+      "byNameHintNoMail": "Each person gets a link of their own, with their details filled in. Copy it from People and send it yourself.",
+      "seePeople": "{count, plural, one {See # yet to reply in People} other {See # yet to reply in People}}",
+      "again": "From an earlier event"
+    },
+    "album": {
+      "intro": "Guests add photos and videos on the event page, where you approve and remove them.",
+      "off": "The album is switched off",
+      "offText": "Guests see no album on the invitation. What is in it is kept.",
+      "switchOn": "Switch it on",
+      "notOpen": "The album opens when the event starts.",
+      "wall": "Photo wall",
+      "who": "Who sees it",
+      "details": "Videos and photo details",
+      "detailsNoVideos": "Photo details",
+      "videosOn": "Guests can add videos",
+      "videosOff": "Photos only"
+    },
+    "summary": {
+      "onlyInvited": "Only people you invite can open the invitation.",
+      "anyone": "Anyone with the link can open the invitation and reply.",
+      "places": "{count, plural, one {There is # place. After that, guests join a waitlist.} other {There are # places. After that, guests join a waitlist.}}",
+      "alone": "Guests come without a plus-one.",
+      "plusOnes": "{count, plural, one {Each guest can bring # person.} other {Each guest can bring up to # people.}}",
+      "plusOnesNamed": "{count, plural, one {Each guest can bring # person, and gives their name.} other {Each guest can bring up to # people, and gives their names.}}",
+      "approval": "You approve each guest before they are on the list.",
+      "emailRequired": "Guests must give an email.",
+      "emailOptional": "Guests are asked for an email, and can leave it out.",
+      "reminders": "Guests who gave an email are reminded before the day.",
+      "noReminders": "Nobody is reminded, because no email is asked for.",
+      "listAlways": "Everyone who opens the invitation sees who’s coming.",
+      "listAfterReply": "Guests see who’s coming once they have replied.",
+      "listHidden": "Only the hosts see who’s coming."
+    },
+    "answers": {
+      "anyone": "Anyone with the link",
+      "onlyInvited": "Only people you invite",
+      "places": "{count, plural, one {# place} other {# places}}",
+      "noLimit": "No limit",
+      "plusOnes": "{count, plural, =0 {No plus-ones} one {# plus-one each} other {Up to # plus-ones each}}",
+      "approval": "You approve each guest",
+      "emailRequired": "Email required",
+      "emailOptional": "Email optional",
+      "noEmail": "No email",
+      "phone": "Phone number",
+      "questions": "{count, plural, one {# question} other {# questions}}",
+      "bring": "{count, plural, one {# thing to bring} other {# things to bring}}",
+      "listAlways": "Everyone sees who’s coming",
+      "listAfterReply": "Who’s coming, after they reply",
+      "listHidden": "Only hosts see who’s coming",
+      "comments": "Comments on",
+      "noComments": "Comments off",
+      "reminders": "Reminders on",
+      "noReminders": "Reminders off",
+      "reachNobody": "Guests get none, as no email is asked for",
+      "noMail": "This site cannot send email",
+      "youAreTold": "You are told of each reply"
+    }
   }
 }

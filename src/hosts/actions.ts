@@ -57,7 +57,7 @@ export async function leaveEventAction(eventId: string): Promise<void> {
 }
 
 // Accepting a co-host link at /co-host/<token>. A visitor who is not signed in is sent to sign in
-// and back. Accepted, or already a co-host, the host lands on the event's manage page; anything else
+// and back. Accepted, or already a co-host, the host lands on the event's Overview; anything else
 // is said on the link's page. A token no link has is not found, as its page is. With mail, a host who
 // has not verified their email is refused, as the page says, whatever is posted.
 export async function acceptCoHostLinkAction(token: string): Promise<{ error?: string }> {

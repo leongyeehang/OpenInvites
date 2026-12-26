@@ -173,7 +173,7 @@
       "datePoll": "日期投票进行中",
       "guests": "宾客",
       "edit": "编辑",
-      "share": "分享",
+      "share": "邀请",
       "cancelled": "已取消",
       "draft": "草稿",
       "firstTitle": "制作你的第一张邀请函",
@@ -578,11 +578,11 @@
     },
     "retentionWarning": {
       "subject": "“{title}”将于 {date} 删除",
-      "body": "“{title}”将于 {date} 删除，宾客名单、相册和其他所有相关内容也会一并删除。\n\n本站的活动会在结束 {days, plural, other {# 天}}后删除，这是本站对所有活动的规定。\n\n如果想保留活动详情以后再用，请在删除前打开活动，选择“复制活动”。副本会保留详情、外观、问题和设置，但不包括宾客。记得给副本设定新的日期。\n\n如果想保留照片和视频，请在活动设置中选择“下载相册”。宾客名单可以在名单页面下载。\n\n你的活动：\n{url}"
+      "body": "“{title}”将于 {date} 删除，宾客名单、相册和其他所有相关内容也会一并删除。\n\n本站的活动会在结束 {days, plural, other {# 天}}后删除，这是本站对所有活动的规定。\n\n如果想保留活动详情以后再用，请在删除前打开活动，选择“复制活动”。副本会保留详情、外观、问题和设置，但不包括宾客。记得给副本设定新的日期。\n\n如果想保留照片和视频，请在活动的“相册”页面选择“下载相册”。宾客名单可以在“宾客”页面下载。\n\n你的活动：\n{url}"
     },
     "albumReminder": {
       "subject": "“{title}”的相册：清空还是保留？",
-      "body": "你曾要求在“{title}”结束 {days, plural, other {# 天}}后提醒你处理相册。相册里有 {photos, plural, other {# 张照片}}和 {videos, plural, other {# 个视频}}（{size}）。\n\n这次提醒不会删除任何内容。打开活动，选择“清空相册”释放空间，或选择“保留”。\n\n你的活动：\n{url}\n\n要停止这类提醒，请在活动设置的“提醒我处理相册”下选择“从不”。"
+      "body": "你曾要求在“{title}”结束 {days, plural, other {# 天}}后提醒你处理相册。相册里有 {photos, plural, other {# 张照片}}和 {videos, plural, other {# 个视频}}（{size}）。\n\n这次提醒不会删除任何内容。打开活动，选择“清空相册”释放空间，或选择“保留”。\n\n你的活动：\n{url}\n\n要停止这类提醒，请在活动“相册”页面的“提醒我处理相册”下选择“从不”。"
     },
     "albumCleared": {
       "subject": "本站运营者清空了“{title}”的相册",
@@ -649,17 +649,13 @@
       "plusOnesAllowedHint": "一位宾客最多可以带几个人。",
       "requirePlusOneNames": "要求填写每位同伴的名字",
       "guests": {
-        "title": "宾客",
         "capacity": "人数上限",
         "capacityHint": "和预计人数的算法一样：回复“参加”的宾客及其同伴都算在内，待定的不算。留空则接纳所有人。本站每场活动最多接受 {max, number} 条回复。",
         "approval": "每位宾客须经你批准，才会列入宾客名单",
         "approvalHint": "等待期间，宾客可以看到邀请，但看不到留言；只有当所有打开链接的人都能看到宾客名单时，他们才能看到。",
-        "inviteOnly": "仅限受邀者：只有邀请名单上的人才能打开邀请",
-        "inviteOnlyHint": "受邀者在每台设备上都要用验证码确认邮箱；只留了电话号码的人凭自己的链接即可打开。已经回复的宾客会被加进名单；留了邮箱的人只需确认一次。",
-        "manageInvites": "管理邀请名单"
+        "inviteOnlyHint": "受邀者在每台设备上都要用验证码确认邮箱；只留了电话号码的人凭自己的链接即可打开。已经回复的宾客会被加进名单；留了邮箱的人只需确认一次。"
       },
       "contact": {
-        "title": "联系方式",
         "email": "邮箱",
         "verifyEmail": "用验证码验证邮箱",
         "verifyEmailHint": "宾客须输入我们发到其邮箱的六位数验证码，回复才会保存。",
@@ -782,8 +778,6 @@
     },
     "manage": {
       "link": "活动链接",
-      "opened": "活动页面已被打开 {count, plural, other {#}} 次",
-      "headcountOf": "预计 {count, plural, other {# 人}}（共 {capacity, plural, other {# 个名额}}）",
       "deletionDate": "这个活动将于 {date} 删除。",
       "view": "打开活动页面",
       "publish": "发布",
@@ -797,8 +791,6 @@
       "duplicatedFrom": "复制自“{title}”",
       "publishedHint": "任何持有链接的人都能打开活动页面。你做的修改会立刻显示在那里。",
       "draftHint": "活动还是草稿时，只有主办人能打开这个链接。",
-      "guests": "宾客名单",
-      "invites": "专属邀请",
       "cancel": "取消活动",
       "cancelHint": "页面会保留并显示取消通知，不再接受回复。",
       "cancelTitle": "取消“{title}”？",
@@ -811,9 +803,6 @@
       "deleteTitle": "删除“{title}”？",
       "deleteText": "{count, plural, =0 {还没有人回复，所以不会删除其他内容。链接将失效。} other {# 条回复及其中的回答都会被删除。链接将失效。}}",
       "deleteConfirm": "确认删除",
-      "share": "分享",
-      "announcements": "公告",
-      "wall": "照片墙",
       "hosts": "主办人",
       "coHost": "共同主办人",
       "leave": "退出这个活动"
@@ -849,8 +838,6 @@
       "resend": "重新发送邮件"
     },
     "share": {
-      "title": "分享这个活动",
-      "backToEvent": "返回活动",
       "copy": "复制链接",
       "copied": "已复制",
       "share": "分享…",
@@ -863,7 +850,6 @@
       "resetText": "你分享过的链接将失效，打开它的人会看到提示。你需要把新链接重新发出去。",
       "resetConfirm": "确认重置",
       "customLink": {
-        "title": "自定义链接",
         "label": "自定义链接",
         "guessable": "任何人都能猜到自定义链接；随机链接仍只有你分享过的人才知道。",
         "save": "保存",
@@ -1018,6 +1004,7 @@
     "cancelledTitle": "这个活动已取消",
     "cancelled": "主办人已经取消了活动，无需再回复。",
     "addToCalendar": "添加到日历",
+    "calendarFile": "Apple 日历或其他应用",
     "googleCalendar": "Google 日历",
     "outlook": "Outlook",
     "followCalendar": "也可以让日历跟随这场活动，计划有变时会自动更新：<app>用日历应用订阅</app>，或<google>用 Google 日历订阅</google>。",
@@ -1385,8 +1372,6 @@
     "more": "更多",
     "toolbar": "设计邀请",
     "settings": "设置",
-    "settingsIntro": "宾客看不到的一切都在这里。默认设置已经可用，不打开也能直接发布。",
-    "emailsAndComments": "邮件和评论",
     "titleLabel": "活动标题",
     "titlePlaceholder": "未命名活动",
     "when": "时间",
@@ -1464,7 +1449,7 @@
       "audienceAlways": "所有持有链接的人",
       "audienceAfterReply": "已回复的宾客",
       "audienceHint": "主办人始终能看到完整名单。",
-      "letterHint": "你亲自邀请的宾客，会读到你在“专属邀请”页面上写给他们的信。",
+      "letterHint": "你亲自邀请的宾客，会读到你在“邀请宾客”或“宾客”页写给他们的信。",
       "albumHint": "关闭后，宾客看不到相册，也无法添加内容。相册里的内容不会被删除。",
       "commentsHint": "关闭后，宾客看不到留言，也无法发表留言。",
       "countdownHint": "开启后，倒计时不再显示在“时间”下，而是单独成为一个板块。",
@@ -1502,7 +1487,7 @@
         "guestsAlways": "谁会来，所有持有链接的人都能看到。",
         "guestsAfterReply": "谁会来，已回复的宾客能看到。",
         "bring": "宾客可以带的东西，以及谁来带。",
-        "announcements": "你在“公告”中发出的内容会显示在这里。",
+        "announcements": "你发出的动态会显示在这里。",
         "comments": "已回复的宾客在这里交流。",
         "album": "活动的照片和视频，从活动开始时起。",
         "countdown": "距活动开始的倒计时，按每位宾客自己的时间显示。",
@@ -1511,6 +1496,7 @@
       },
       "errors": {
         "unreadable": "无法读取这项更改，请重试。",
+        "changedMeanwhile": "这个页面打开期间，这一项已被更改。请重新加载查看。",
         "unknownSection": "这个板块已不在页面上。请重新加载以查看当前页面。",
         "notOffered": "这个板块不能这样更改。",
         "tooManySections": "一个页面最多可有 10 个备注和链接板块。",
@@ -1551,14 +1537,6 @@
     }
   },
   "Guests": {
-    "title": "宾客名单",
-    "backToEvent": "返回活动",
-    "headcount": "{count, plural, =0 {还没有人确定要来} other {预计 # 人}}",
-    "headcountOf": "预计 {count, plural, other {# 人}}（共 {capacity, plural, other {# 个名额}}）",
-    "counts": "{going} 人参加 · {maybe} 人待定 · {declined} 人无法参加",
-    "waitlistedCount": "{count} 人候补",
-    "pendingCount": "{count} 人等待批准",
-    "empty": "还没有人回复。分享活动链接后，宾客会出现在这里。",
     "group": {
       "pending": "等待批准",
       "going": "参加",
@@ -1567,11 +1545,6 @@
       "cant": "无法参加",
       "declined": "已婉拒",
       "invited": "已邀请"
-    },
-    "nobody": "暂无。",
-    "invited": {
-      "opened": "已打开",
-      "notOpened": "未打开"
     },
     "bringing": "同伴：{names}",
     "plusOnes": "{count, plural, other {# 位同伴}}",
@@ -1599,9 +1572,7 @@
     "removeText": "对方的回复、留言，以及添加的所有照片和视频都会被删除，修改链接也会失效。此操作无法撤销。",
     "cancel": "取消",
     "confirmRemove": "移除宾客",
-    "live": "宾客回复时，这份名单会自动更新。",
     "export": {
-      "download": "下载为表格",
       "plusOneNames": "同伴姓名",
       "replied": "回复时间"
     },
@@ -1638,9 +1609,6 @@
     "close": "返回活动"
   },
   "Invites": {
-    "title": "专属邀请",
-    "backToEvent": "返回活动",
-    "explainer": "每位宾客都有一个专属邀请链接：打开后会自动填好名字；你留了邮箱或电话号码的，活动需要填写时也会一并填好。对方的回复会和这个链接绑定，之后这个链接就是对方的修改链接。你可以复制或分享每个链接；如果本站能发送邮件，也可以把链接连同邀请一起用邮件发给对方。",
     "inviteOnlyBanner": "已开启“仅限受邀者”：只有名单上的人才能打开邀请。",
     "inviteOnlyNoMail": "本站无法发送邮件，所以只有名单上没留邮箱的人才能打开邀请。",
     "inviteOnlySettings": "在活动设置中更改",
@@ -1674,13 +1642,11 @@
       "make": "{count, plural, =0 {生成链接} other {生成 # 个链接}}"
     },
     "full": "这个活动已有 {max} 个专属邀请，已达上限。要生成新的，请先删除一个。",
-    "empty": "还没有专属邀请。",
     "saveLetter": "保存信件",
     "letterSaved": "信件已保存。",
     "state": {
       "notOpened": "未打开",
-      "opened": "已打开",
-      "replied": "已回复 · {status}"
+      "opened": "已打开"
     },
     "status": {
       "going": "参加",
@@ -1701,7 +1667,6 @@
     "sentCount": "{count, plural, =0 {有邮箱的宾客都已经收到邀请了。} other {已发送 # 份邀请。}}",
     "sendWhenPublished": "活动发布后才能用邮件发送邀请。",
     "stopped": "已停止接收邮件",
-    "delete": "删除",
     "deleteLabel": "删除给 {name} 的专属邀请",
     "deleteTitle": "要删除给 {name} 的专属邀请吗？",
     "deleteText": "链接会失效。通过它提交的回复会保留在宾客名单上。",
@@ -1752,12 +1717,11 @@
     "kept": "{date} 保存自 {site}。"
   },
   "Announcements": {
-    "title": "公告",
-    "backToEvent": "返回活动",
-    "explainer": "任何打开活动链接的人都能在页面上看到公告。邮件只发给你选中的、并且留下了邮箱的宾客。",
+    "title": "动态",
+    "explainer": "任何打开活动链接的人都能在页面上看到动态。邮件只发给你选中的、并且留下了邮箱的宾客。",
     "askEmailHint": "只有你在回复表单中请宾客留下邮箱，宾客才会收到邮件。",
-    "noMail": "本站无法发送邮件，所以公告只会显示在活动页面上。",
-    "message": "公告内容",
+    "noMail": "本站无法发送邮件，所以动态只会显示在活动页面上。",
+    "message": "动态内容",
     "remind": "立即发送提醒",
     "reminderDraft": "提醒一下：“{title}”快到了。\n\n时间：{when}{located, select, yes {\n地点：{location}} other {}}\n\n活动页面：\n{url}",
     "audience": "邮件发给哪些宾客",
@@ -1772,24 +1736,24 @@
     "postedNoMail": "已发布到活动页面。没有发出邮件。",
     "sentTo": "发送对象：{audience}",
     "delete": "删除",
-    "deleteLabel": "删除 {time} 发布的公告",
-    "deleteTitle": "要删除这条公告吗？",
+    "deleteLabel": "删除 {time} 发布的动态",
+    "deleteTitle": "要删除这条动态吗？",
     "deleteText": "它会从活动页面上移除。已经收到邮件的宾客仍会保留那封邮件。",
     "deleteConfirm": "确认删除",
     "keep": "算了",
     "errors": {
       "notFound": "这个活动已经不存在了。",
-      "bodyRequired": "请先写下公告内容。",
-      "bodyTooLong": "公告太长了，请控制在 2000 字以内。",
+      "bodyRequired": "请先写下动态内容。",
+      "bodyTooLong": "动态太长了，请控制在 2000 字以内。",
       "audienceRequired": "请选择要发邮件给哪些宾客。",
       "audienceInvalid": "请选择“参加”“待定”或“无法参加”。",
-      "tooMany": "一个活动最多只能有 10 条公告。删除一条后才能再发布。",
+      "tooMany": "一个活动最多只能有 10 条动态。删除一条后才能再发布。",
       "tooFast": "操作太频繁了，请稍后再试。"
     }
   },
   "Hosts": {
     "title": "主办人",
-    "backToEvent": "返回活动",
+    "backToSettings": "返回设置",
     "explainer": "共同主办人和你一起管理这个活动。除了删除活动和更改共同主办人，你能做的事他们都能做。",
     "host": "主办人",
     "coHost": "共同主办人",
@@ -2149,5 +2113,220 @@
     "noVotes": "{award}：没有人投票。",
     "more": "{count, plural, other {另外 # 个奖项}}",
     "moreAwards": "{count, plural, other {另外还有 # 个奖项。}}"
+  },
+  "Workspace": {
+    "frame": {
+      "untitled": "未命名的活动",
+      "voting": "宾客正在投票选日期",
+      "noDate": "还没有日期",
+      "draft": "草稿",
+      "cancelled": "已取消",
+      "coHost": "共同主办人",
+      "preview": "预览",
+      "continue": "继续制作邀请",
+      "edit": "编辑邀请",
+      "update": "发布动态",
+      "invite": "邀请宾客"
+    },
+    "tabs": {
+      "label": "这个活动",
+      "overview": "概览",
+      "people": "宾客",
+      "updates": "动态",
+      "album": "相册",
+      "settings": "设置"
+    },
+    "shows": {
+      "all": "全部",
+      "pending": "待批准",
+      "going": "参加",
+      "waitlisted": "候补名单",
+      "maybe": "待定",
+      "noReply": "未回复",
+      "cant": "无法参加",
+      "declined": "已婉拒"
+    },
+    "overview": {
+      "emptyTitle": "还没有人回复",
+      "emptyText": "收到的回复会显示在这里。",
+      "coming": "谁会来",
+      "saidGoing": "谁回复会来",
+      "people": "{count, plural, other {人预计参加}}",
+      "placesLeft": "{left, plural, =0 {{capacity} 个名额已满} other {还剩 # 个名额，共 {capacity} 个}}",
+      "latest": "最新回复",
+      "everyone": "查看所有人",
+      "plan": "活动安排",
+      "changePlan": "更改安排",
+      "planChanged": "安排有变",
+      "pickDate": "查看投票并选定日期",
+      "when": "时间",
+      "noDate": "还没有日期",
+      "votes": "宾客正在投票选日期：{count, plural, =0 {还没有人投票} other {已有 # 人投票}}",
+      "votesFor": "{option}：{count} 人可以，{maybe} 人勉强可以",
+      "where": "地点",
+      "noPlace": "还没有地点",
+      "whoOpens": "谁能打开",
+      "anyone": "任何有链接的人",
+      "onlyInvited": "只有你邀请的人",
+      "opened": "打开次数",
+      "openedTimes": "{count, plural, other {# 次}}",
+      "answers": "问题的回答",
+      "answersHint": "来自会参加的宾客。",
+      "yes": "是",
+      "no": "否",
+      "moreAnswers": "{count, plural, other {还有 # 个回答}}",
+      "albumHolds": "{photos, plural, other {# 张照片}}和 {videos, plural, other {# 个视频}}",
+      "seeAlbum": "查看相册",
+      "manageAlbum": "相册设置",
+      "keep": "留住这一天"
+    },
+    "people": {
+      "filters": "显示",
+      "search": "搜索姓名、邮箱和电话号码",
+      "find": "搜索",
+      "sort": {
+        "latest": "最新在前",
+        "name": "按姓名"
+      },
+      "party": "{count, plural, other {# 人}}",
+      "position": "第 {position} 位",
+      "more": "显示更多（{shown} / {count}）",
+      "live": "这份名单会自动更新。",
+      "download": "下载名单",
+      "empty": "这里还没有人。你邀请的人和所有回复的人都会显示在这里。",
+      "nobody": "没有人。",
+      "notFound": "这里没有人符合“{q}”。",
+      "close": "关闭",
+      "invite": "对方的邀请",
+      "byEmail": "对方通过活动链接回复，用的是你邀请的那个邮箱。",
+      "deleteInvite": "删除邀请",
+      "sendWhenPublished": "活动发布期间可以用邮件发送邀请。",
+      "approveAll": "全部批准（{count}）",
+      "approveAllTitle": "批准 {count, plural, other {# 条回复}}？",
+      "approveAllText": "正在等待的所有人会按回复的先后列入宾客名单。",
+      "approveAllCapacity": "他们会按回复的先后列入宾客名单。{capacity} 个名额满了以后，其余的人进入候补名单。",
+      "approveAllMail": "留了邮箱的宾客会收到邮件通知。",
+      "approveAllConfirm": "全部批准",
+      "notNow": "暂不",
+      "approvedAll": "{count, plural, =0 {没有人在等待。} other {已批准 # 条回复。}}"
+    },
+    "settings": {
+      "who": "谁能来",
+      "ask": "宾客告诉你什么",
+      "see": "宾客看到什么",
+      "emails": "邮件",
+      "means": "对宾客来说",
+      "whoOpens": "谁能打开邀请",
+      "anyone": "任何有链接的人",
+      "anyoneHint": "你可以随意转发链接。",
+      "invited": "只有你邀请的人",
+      "guestList": "谁能看到有谁参加",
+      "listAlways": "所有有链接的人",
+      "listAfterReply": "已回复的宾客",
+      "listHidden": "只有主办人",
+      "comments": "留言",
+      "commentsHint": "已回复的宾客可以在活动页面上留言。",
+      "toGuests": "发给宾客",
+      "toHosts": "发给主办人",
+      "noMail": "本站无法发送邮件，所以下面这些都不会发出。",
+      "reachNobody": "宾客收不到这些邮件：回复时没有请他们留下邮箱。",
+      "askForEmail": "请宾客留下邮箱（选填）",
+      "hostsHint": "除了删除活动和管理主办人，共同主办人可以做这里的一切。",
+      "manageHosts": "管理主办人",
+      "event": "整个活动"
+    },
+    "kinds": {
+      "legend": "最接近的活动类型",
+      "party": {
+        "name": "开放聚会",
+        "hint": "任何有链接的人都能来，每人可带一位同伴。邮箱选填。",
+        "hintNoMail": "任何有链接的人都能来，每人可带一位同伴。"
+      },
+      "dinner": {
+        "name": "正式晚餐",
+        "hint": "12 个名额，每位宾客由你批准。每人可带一位同伴，须写名字。会询问邮箱和饮食需求。",
+        "hintNoMail": "12 个名额，每位宾客由你批准。每人可带一位同伴，须写名字。会询问饮食需求。"
+      },
+      "celebration": {
+        "name": "私人庆祝",
+        "hint": "只有你邀请的人。每人可带一位同伴，须写名字。邮箱选填。",
+        "hintNoMail": "只有你邀请的人。每人可带一位同伴，须写名字。"
+      },
+      "dietary": "有什么饮食需求吗？"
+    },
+    "publish": {
+      "title": "发布",
+      "heading": "“{title}”要怎么办？",
+      "intro": "选最接近的一种。现在或以后都可以随时更改。",
+      "publish": "发布",
+      "after": "发布不会发送任何内容。接下来由你选择邀请谁。",
+      "back": "返回邀请"
+    },
+    "invite": {
+      "published": "“{title}”已发布",
+      "draft": "你可以现在就准备名单。发布以后，链接才能打开。",
+      "share": "分享链接",
+      "shareAnyone": "任何有这个链接的人都能打开邀请并回复。",
+      "shareInvited": "只有邀请名单上的人能用，他们要用验证码确认邮箱。",
+      "shareInvitedNoMail": "本站无法发送验证码，所以只有已经用个人链接打开过邀请的设备才能用这个链接。",
+      "byName": "按姓名邀请",
+      "byNameHint": "每个人都有自己的链接，资料已经填好。添加后不会发送任何内容，直到你按下发送。",
+      "byNameHintNoMail": "每个人都有自己的链接，资料已经填好。请从“宾客”页复制链接，自己发给对方。",
+      "seePeople": "{count, plural, other {在“宾客”页查看未回复的 # 人}}",
+      "again": "邀请以前活动的宾客"
+    },
+    "album": {
+      "intro": "宾客在活动页面上添加照片和视频，你也在那里批准和删除。",
+      "off": "相册已关闭",
+      "offText": "宾客在邀请上看不到相册。里面的内容会保留。",
+      "switchOn": "打开相册",
+      "notOpen": "相册会在活动开始时开放。",
+      "wall": "照片墙",
+      "who": "谁能看到",
+      "details": "视频和照片信息",
+      "detailsNoVideos": "照片信息",
+      "videosOn": "宾客可以添加视频",
+      "videosOff": "只有照片"
+    },
+    "summary": {
+      "onlyInvited": "只有你邀请的人能打开邀请。",
+      "anyone": "任何有链接的人都能打开邀请并回复。",
+      "places": "{count, plural, other {共有 # 个名额。满了以后，宾客进入候补名单。}}",
+      "alone": "宾客不能带同伴。",
+      "plusOnes": "{count, plural, other {每位宾客最多可带 # 位同伴。}}",
+      "plusOnesNamed": "{count, plural, other {每位宾客最多可带 # 位同伴，并要写下名字。}}",
+      "approval": "每位宾客经你批准后才会列入名单。",
+      "emailRequired": "宾客必须留下邮箱。",
+      "emailOptional": "会请宾客留下邮箱，也可以不留。",
+      "reminders": "留了邮箱的宾客会在活动前收到提醒。",
+      "noReminders": "没有人会收到提醒，因为没有请宾客留下邮箱。",
+      "listAlways": "所有打开邀请的人都能看到有谁参加。",
+      "listAfterReply": "宾客回复以后就能看到有谁参加。",
+      "listHidden": "只有主办人能看到有谁参加。"
+    },
+    "answers": {
+      "anyone": "任何有链接的人",
+      "onlyInvited": "只有你邀请的人",
+      "places": "{count, plural, other {# 个名额}}",
+      "noLimit": "不限人数",
+      "plusOnes": "{count, plural, =0 {不能带同伴} other {每人最多带 # 位同伴}}",
+      "approval": "每位宾客由你批准",
+      "emailRequired": "邮箱必填",
+      "emailOptional": "邮箱选填",
+      "noEmail": "不询问邮箱",
+      "phone": "电话号码",
+      "questions": "{count, plural, other {# 个问题}}",
+      "bring": "{count, plural, other {# 样可带的东西}}",
+      "listAlways": "所有人都能看到有谁参加",
+      "listAfterReply": "回复后可看到有谁参加",
+      "listHidden": "只有主办人看到有谁参加",
+      "comments": "可以留言",
+      "noComments": "不能留言",
+      "reminders": "会提醒宾客",
+      "noReminders": "不提醒宾客",
+      "reachNobody": "没有询问邮箱，宾客收不到",
+      "noMail": "本站无法发送邮件",
+      "youAreTold": "每次有人回复都会通知你"
+    }
   }
 }

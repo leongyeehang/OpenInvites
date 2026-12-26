@@ -1,4 +1,4 @@
-import { createPublished, openMore } from "./events";
+import { home, openSettings, createPublished, openMore } from "./events";
 import { latestMailTo, mailCountTo, newHost } from "./hosts";
 import { expect, test, type Page } from "./test";
 
@@ -19,9 +19,10 @@ function suffix() {
   return `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
 }
 
-async function openShare(hostPage: Page) {
-  await hostPage.goto(`${hostPage.url().replace(/\/share$/, "")}/share`);
-  await expect(hostPage.getByRole("heading", { name: "Custom link" })).toBeVisible();
+// The event's Settings, its custom link in sight.
+async function openCustomLink(hostPage: Page) {
+  await openSettings(hostPage);
+  await expect(hostPage.getByRole("textbox", { name: "Custom link" })).toBeVisible();
 }
 
 async function saveCustom(hostPage: Page, value: string) {
@@ -37,7 +38,7 @@ test("a custom link opens the page beside the random one, and the host's pages s
   const custom = `adas-birthday-${suffix()}`;
   const customUrl = random.replace(/\/e\/.*$/, `/e/${custom}`);
 
-  await openShare(host.page);
+  await openCustomLink(host.page);
   await expect(host.page.getByText("Anyone can guess a custom link. The random link stays known only to those you share it with.")).toBeVisible();
   await expect(host.page.getByText("Reset retires the custom link too.")).toBeVisible();
   await saveCustom(host.page, custom);
@@ -76,14 +77,14 @@ test("a link typed in capitals is saved in lowercase, and the field can be empti
   test.slow();
   const host = await createPublished(browser, request, "custom-case", EVENT);
   const word = suffix();
-  await openShare(host.page);
+  await openCustomLink(host.page);
   await saveCustom(host.page, `ADAS-Birthday-${word}`);
   await expect(host.page.getByRole("textbox", { name: "Custom link" })).toHaveValue(`adas-birthday-${word}`, { timeout: 15_000 });
   await expect(host.page.getByText(new RegExp(`/e/adas-birthday-${word}$`))).toBeVisible();
 
   await host.page.getByRole("textbox", { name: "Custom link" }).fill("");
   await host.page.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(host.page.getByRole("status")).toHaveText("Removed.", { timeout: 15_000 });
+  await expect(host.page.getByRole("status").filter({ hasText: "Removed." })).toBeVisible({ timeout: 15_000 });
   await expect(host.page.getByRole("textbox", { name: "Custom link" })).toHaveValue("");
   await expect(host.page.getByText(host.link, { exact: true })).toBeVisible();
   await expect(host.page.getByRole("button", { name: "Remove" })).toHaveCount(0);
@@ -96,15 +97,15 @@ test("another event cannot take a link that is in use, and a link of the wrong s
   const second = await createPublished(browser, request, "custom-second", EVENT);
   const custom = `shared-name-${suffix()}`;
 
-  await openShare(first.page);
+  await openCustomLink(first.page);
   await saveCustom(first.page, custom);
   await expect(first.page.getByRole("button", { name: "Remove" })).toBeVisible({ timeout: 15_000 });
 
-  await openShare(second.page);
+  await openCustomLink(second.page);
   await saveCustom(second.page, custom);
   await expect(second.page.getByText("That link is taken.")).toBeVisible({ timeout: 15_000 });
   for (const refused of ["ab", "-abc", "abc-", "a--bc", "a".repeat(41), "café-party"]) {
-    await openShare(second.page);
+    await openCustomLink(second.page);
     await expect(second.page.getByText("Use 3 to 40 lowercase letters, digits and hyphens.")).toHaveCount(0);
     await saveCustom(second.page, refused);
     await expect(second.page.getByText("Use 3 to 40 lowercase letters, digits and hyphens.")).toBeVisible({ timeout: 15_000 });
@@ -116,7 +117,7 @@ test("another event cannot take a link that is in use, and a link of the wrong s
   await first.page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(first.page.getByText("Use 3 to 40 lowercase letters, digits and hyphens.")).toBeVisible({ timeout: 15_000 });
   await first.page.getByRole("button", { name: "Remove" }).click();
-  await expect(first.page.getByRole("status")).toHaveText("Removed.", { timeout: 15_000 });
+  await expect(first.page.getByRole("status").filter({ hasText: "Removed." })).toBeVisible({ timeout: 15_000 });
   await expect(first.page.getByText("Use 3 to 40 lowercase letters, digits and hyphens.")).toHaveCount(0);
   await first.context.close();
   await second.context.close();
@@ -127,7 +128,7 @@ test("changing the custom link retires the old one", async ({ page, browser, req
   const host = await createPublished(browser, request, "custom-change", EVENT);
   const old = `old-name-${suffix()}`;
   const next = `new-name-${suffix()}`;
-  await openShare(host.page);
+  await openCustomLink(host.page);
   await saveCustom(host.page, old);
   await expect(host.page.getByText(new RegExp(`/e/${old}$`))).toBeVisible({ timeout: 15_000 });
   await saveCustom(host.page, next);
@@ -150,7 +151,7 @@ test("an announcement's reminder draft and the guests' mail carry the custom pat
   test.slow();
   const host = await createPublished(browser, request, "custom-mail", EVENT);
   const custom = `mail-name-${suffix()}`;
-  await openShare(host.page);
+  await openCustomLink(host.page);
   await saveCustom(host.page, custom);
   await expect(host.page.getByText(new RegExp(`/e/${custom}$`))).toBeVisible({ timeout: 15_000 });
 
@@ -164,7 +165,7 @@ test("an announcement's reminder draft and the guests' mail carry the custom pat
   await guestPage.getByRole("button", { name: "Send RSVP" }).click();
   await expect(guestPage.getByText(`We’ll reach you at ${guest.email}.`)).toBeVisible({ timeout: 15_000 });
 
-  await host.page.goto(host.page.url().replace(/\/share$/, "/announcements"));
+  await host.page.goto(`${home(host.page)}/updates`);
   await host.page.getByRole("button", { name: "Send a reminder now" }).click();
   const message = host.page.getByLabel("Message");
   await expect(message).toHaveValue(/Ada’s birthday/);
@@ -183,7 +184,7 @@ test("resetting the link retires both links and clears the field", async ({ page
   const host = await createPublished(browser, request, "custom-reset", EVENT);
   const random = host.link;
   const custom = `reset-name-${suffix()}`;
-  await openShare(host.page);
+  await openCustomLink(host.page);
   await saveCustom(host.page, custom);
   await expect(host.page.getByText(new RegExp(`/e/${custom}$`))).toBeVisible({ timeout: 15_000 });
 

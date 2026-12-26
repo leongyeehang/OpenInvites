@@ -1,4 +1,4 @@
-import { createPublished, type DraftFields, editSettings, openMore, openSettings } from "./events";
+import { home, createPublished, type DraftFields, editSettings, expectHeadcount, expectPeople, openPerson, openMore, openSettings } from "./events";
 import { latestMailTo, linkIn, mailCountTo, newHost } from "./hosts";
 import { clientAddress, expect, test, type Browser, type Page } from "./test";
 import { openMyReply } from "./reply";
@@ -32,12 +32,12 @@ async function replyGoing(page: Page, link: string, name: string, plusOnes: numb
 
 const waitlisted = (page: Page, position: number) => page.getByRole("heading", { name: `You’re on the waitlist, number ${position}.` });
 
-// The host changes the capacity in the editor's Settings sheet: a number, or empty to
+// The host changes the capacity in the event's Settings: a number, or empty to
 // take everyone.
 async function setCapacity(hostPage: Page, manage: string, capacity: string) {
   await hostPage.goto(manage);
   await editSettings(hostPage, async () => {
-    await hostPage.getByRole("group", { name: "Guests", exact: true }).getByLabel("Capacity").fill(capacity);
+    await hostPage.getByLabel("Capacity").fill(capacity);
   });
 }
 
@@ -91,19 +91,15 @@ test("a party that does not fit waits, the page says the event is full, and a wi
   expect(new URL(linkIn(mail)).pathname).toBe(new URL(host.link).pathname);
 
   // The host's list: three of three places, and nobody waiting.
-  await host.page.goto(`${manage}/guests`);
-  await expect(host.page.getByText(/^3 people expected of 3 places · 2 going · 0 maybe · 0 can’t go$/)).toBeVisible();
-  await expect(host.page.getByRole("heading", { name: /^Waitlist \(0\)/ })).toBeVisible();
-  await expect(host.page.getByRole("region", { name: /^Going/ }).getByText("Bea Lim")).toBeVisible();
+  await expectPeople(host.page, { Going: 2, Maybe: 0, "Can’t go": 0, Waitlist: 0 });
+  await openPerson(host.page, "Bea Lim", "going");
 
-  // The manage page and the dashboard read the headcount against the capacity too, and the
-  // announcement form offers the waitlist, unticked.
-  await host.page.goto(manage);
-  await openMore(host.page);
-  await expect(host.page.getByText("3 people expected of 3 places", { exact: true })).toBeVisible();
+  // The Overview and the dashboard read the headcount against the capacity, and the form for an
+  // update offers the waitlist, unticked.
+  await expectHeadcount(host.page, "3 people expected", "No places left of 3");
   await host.page.goto("/dashboard");
   await expect(host.page.getByRole("region", { name: "Next up", exact: true }).getByText("3 people expected of 3 places", { exact: true })).toBeVisible();
-  await host.page.goto(`${manage}/announcements`);
+  await host.page.goto(`${home(manage)}/updates`);
   await expect(host.page.getByRole("checkbox", { name: "Waitlist" })).not.toBeChecked();
 
   await closeAll(arjun, bea, chen, visitor, host.page);
@@ -128,10 +124,8 @@ test("two guests replying Going at once for the last place: one is Going and the
     await expect(page.getByRole("heading", { name: /^(You’re going!|You’re on the waitlist, number 1\.)$/ })).toBeVisible({ timeout: 15_000 });
   }
 
-  await host.page.goto(`${host.page.url()}/guests`);
-  await expect(host.page.getByRole("heading", { name: /^Going \(1\)/ })).toBeVisible();
-  await expect(host.page.getByRole("heading", { name: /^Waitlist \(1\)/ })).toBeVisible();
-  await expect(host.page.getByText(/^1 person expected of 1 place/)).toBeVisible();
+  await expectPeople(host.page, { Going: 1, Waitlist: 1 });
+  await expectHeadcount(host.page, "1 person expected", "No places left of 1");
 
   await closeAll(priya, mei, host.page);
 });
@@ -166,17 +160,22 @@ test("a large party at the front of the waitlist is not skipped for a small one,
   await expect(waitlisted(chen, 2)).toBeVisible();
 
   // The host sees the waitlist in order, numbered, with each party.
-  await host.page.goto(`${manage}/guests`);
-  await expect(host.page.getByText(/^1 person expected of 2 places · 1 going · 0 maybe · 0 can’t go · 2 on the waitlist$/)).toBeVisible();
-  const waitlist = host.page.getByRole("region", { name: /^Waitlist/ });
-  await expect(waitlist.getByRole("listitem")).toHaveText([/^1\.\s*Bea Lim\s*\+2/, /^2\.\s*Chen Wei/]);
+  await expectHeadcount(host.page, "1 person expected", "1 place left of 2");
+  await expectPeople(host.page, { Going: 1, Maybe: 0, "Can’t go": 0, Waitlist: 2 });
+  const waitlist = host.page.locator('[data-slot="people"]');
+  await host.page.goto(`${home(manage)}/people?show=waitlisted`);
+  await expect(waitlist.getByRole("listitem")).toHaveText([/^1\.\s*Bea Lim.*3 people/, /^2\.\s*Chen Wei/]);
 
   // The host moves Bea's party to Going, past the capacity, which a host's change never answers to.
-  await waitlist.getByRole("listitem").filter({ hasText: "Bea Lim" }).getByRole("button", { name: "Move to Going" }).click();
-  await expect(host.page.getByRole("heading", { name: /^Going \(2\)/ })).toBeVisible({ timeout: 15_000 });
-  await expect(host.page.getByText(/^4 people expected of 2 places/)).toBeVisible({ timeout: 15_000 });
-  await expect(host.page.getByRole("heading", { name: "Guest list" })).toBeFocused({ timeout: 15_000 });
-  await expect(waitlist.getByRole("listitem")).toHaveText([/^1\.\s*Chen Wei/], { timeout: 15_000 });
+  const party = await openPerson(host.page, "Bea Lim", "waitlisted");
+  await expect(party.getByText("Waitlist · Number 1", { exact: true })).toBeVisible();
+  await party.getByRole("button", { name: "Move to Going" }).click();
+  await expect(party.getByRole("heading", { level: 2, name: "Bea Lim" })).toBeFocused({ timeout: 15_000 });
+  await expect(party.getByText("Going", { exact: true })).toBeVisible({ timeout: 15_000 });
+  await expectHeadcount(host.page, "4 people expected", "No places left of 2");
+  await expectPeople(host.page, { Going: 2, Waitlist: 1 });
+  await host.page.goto(`${home(manage)}/people?show=waitlisted`);
+  await expect(waitlist.getByRole("listitem")).toHaveText([/^1\.\s*Chen Wei/]);
   await bea.reload();
   await openMyReply(bea);
   await expect(bea.getByText("You’re going!")).toBeVisible();
@@ -201,17 +200,16 @@ test("the host's capacity moves the waitlist: raised, the party at the front is 
 
   // The field's hint says what an empty capacity means, in the instance's words and not "limit".
   const settings = await openSettings(host.page);
-  await expect(settings.getByRole("group", { name: "Guests", exact: true }).getByText("Leave empty to take everyone.")).toBeVisible();
+  await expect(settings.getByText("Leave empty to take everyone.")).toBeVisible();
   // A capacity of none is refused beside the field, which says so, and nothing changes.
   const capacity = settings.getByLabel("Capacity");
   await capacity.fill("0");
-  const refused = settings.getByRole("group", { name: "Guests", exact: true }).getByRole("alert");
+  const refused = settings.getByRole("alert");
   await expect(refused).toHaveText("Enter a whole number from 1 to 5,000 for the capacity, or leave it empty to take everyone.", { timeout: 15_000 });
   await expect(capacity).toHaveAttribute("aria-invalid", "true");
   await capacity.fill("2");
   await expect(refused).toHaveCount(0, { timeout: 15_000 });
   await expect(capacity).not.toHaveAttribute("aria-invalid");
-  await host.page.keyboard.press("Escape");
 
   // Arjun's party of two fills both places; Bea's party of two, then Chen and Dev alone, wait.
   await replyGoing(arjun, host.link, "Arjun Rao", 1);
@@ -238,18 +236,19 @@ test("the host's capacity moves the waitlist: raised, the party at the front is 
 
   // Lowered to three, below the four expected: nobody is moved, and the list reads over full.
   await setCapacity(host.page, manage, "3");
-  await host.page.goto(`${manage}/guests`);
-  await expect(host.page.getByText(/^4 people expected of 3 places · 2 going · 0 maybe · 0 can’t go · 2 on the waitlist$/)).toBeVisible();
-  await expect(host.page.getByRole("region", { name: /^Waitlist/ }).getByRole("listitem")).toHaveText([/^1\.\s*Chen Wei/, /^2\.\s*Dev Shah/]);
+  await expectHeadcount(host.page, "4 people expected", "No places left of 3");
+  await expectPeople(host.page, { Going: 2, Maybe: 0, "Can’t go": 0, Waitlist: 2 });
+  await host.page.goto(`${home(manage)}/people?show=waitlisted`);
+  await expect(host.page.locator('[data-slot="people"]').getByRole("listitem")).toHaveText([/^1\.\s*Chen Wei/, /^2\.\s*Dev Shah/]);
   await bea.reload();
   await openMyReply(bea);
   await expect(bea.getByText("You’re going!")).toBeVisible();
 
   // Removed: no capacity, so everyone waiting is promoted, and the list has no waitlist left.
   await setCapacity(host.page, manage, "");
-  await host.page.goto(`${manage}/guests`);
-  await expect(host.page.getByText(/^6 people expected · 4 going · 0 maybe · 0 can’t go$/)).toBeVisible();
-  await expect(host.page.getByRole("heading", { name: /^Waitlist/ })).toHaveCount(0);
+  await expectHeadcount(host.page, "6 people expected");
+  await expectPeople(host.page, { Going: 4, Maybe: 0, "Can’t go": 0 });
+  await expect(host.page.getByRole("link", { name: /^Waitlist/ })).toHaveCount(0);
   await dev.reload();
   await openMyReply(dev);
   await expect(dev.getByText("You’re going!")).toBeVisible();
@@ -261,7 +260,6 @@ test("the host's capacity moves the waitlist: raised, the party at the front is 
 test("a Going guest who can no longer come, and one the host makes a maybe, each open a place for the next guest waiting", async ({ browser, request }) => {
   test.slow();
   const host = await createPublished(browser, request, "capacity-change", { ...PARTY, capacity: "2" });
-  const manage = host.page.url();
   const [arjun, bea, chen, dev] = [await newGuest(browser), await newGuest(browser), await newGuest(browser), await newGuest(browser)];
   const chenEmail = newHost("capacity-change-chen").email;
 
@@ -288,15 +286,15 @@ test("a Going guest who can no longer come, and one the host makes a maybe, each
   await expect(waitlisted(dev, 1)).toBeVisible();
 
   // The host makes Bea a maybe from the guest list: her place goes to Dev.
-  await host.page.goto(`${manage}/guests`);
-  const going = host.page.getByRole("region", { name: /^Going/ });
-  await going.getByRole("listitem").filter({ hasText: "Bea Lim" }).getByRole("button", { name: "Edit", exact: true }).click();
+  const beas = await openPerson(host.page, "Bea Lim");
+  await beas.getByRole("button", { name: "Edit", exact: true }).click();
   await host.page.getByLabel("Status").selectOption("maybe");
   await host.page.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(host.page.getByRole("heading", { name: /^Maybe \(1\)/ })).toBeVisible();
-  await expect(host.page.getByText(/^2 people expected of 2 places · 2 going · 1 maybe · 1 can’t go$/)).toBeVisible();
-  await expect(going.getByRole("listitem")).toHaveText([/Chen Wei/, /Dev Shah/]);
-  await expect(host.page.getByRole("heading", { name: /^Waitlist \(0\)/ })).toBeVisible();
+  await expect(host.page.getByText("Saved.")).toBeVisible({ timeout: 15_000 });
+  await expectHeadcount(host.page, "2 people expected", "No places left of 2");
+  await expectPeople(host.page, { Going: 2, Maybe: 1, "Can’t go": 1, Waitlist: 0 });
+  await openPerson(host.page, "Chen Wei", "going");
+  await openPerson(host.page, "Dev Shah", "going");
   await dev.reload();
   await openMyReply(dev);
   await expect(dev.getByText("You’re going!")).toBeVisible();
@@ -310,7 +308,6 @@ test("a cancelled event promotes nobody: a Going guest who withdraws leaves the 
 }) => {
   test.slow();
   const host = await createPublished(browser, request, "capacity-cancel", { ...PARTY, capacity: "1" });
-  const manage = host.page.url();
   const [arjun, bea] = [await newGuest(browser), await newGuest(browser)];
   const beaEmail = newHost("capacity-cancel-bea").email;
 
@@ -346,9 +343,9 @@ test("a cancelled event promotes nobody: a Going guest who withdraws leaves the 
 
   // The host may still move her to Going themselves; on an event that is off, she is not told a
   // place opened up.
-  await host.page.goto(`${manage}/guests`);
-  await host.page.getByRole("region", { name: /^Waitlist/ }).getByRole("button", { name: "Move to Going" }).click();
-  await expect(host.page.getByRole("heading", { name: /^Going \(1\)/ })).toBeVisible();
+  await (await openPerson(host.page, "Bea Lim", "waitlisted")).getByRole("button", { name: "Move to Going" }).click();
+  await expect(host.page.locator('[data-slot="person"]').getByText("Going", { exact: true })).toBeVisible({ timeout: 15_000 });
+  await expectPeople(host.page, { Going: 1 });
   await expect
     .poll(() => latestMailTo(request, host.email), { timeout: 30_000, message: "the hosts told Bea is now Going" })
     .toContain("Bea Lim’s RSVP to Ada’s birthday is now Going.");
@@ -463,6 +460,7 @@ test("the Thread says the event is full by the answers, tells a waitlisted guest
   test.slow();
   const host = await createPublished(browser, request, "capacity-thread", {
     layout: "Thread",
+    email: "none",
     title: "Ada’s party",
     start: "2027-03-06T15:00",
     plusOnes: "1",

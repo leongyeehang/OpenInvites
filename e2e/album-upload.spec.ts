@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import sharp from "sharp";
-import { createPublished, editSettings } from "./events";
+import { editAlbum, createPublished } from "./events";
 import { probeServed, probeServedTags } from "./instances";
 import { closeReply } from "./reply";
 import { clientAddress, expect, test, type APIRequestContext, type Browser, type Page } from "./test";
@@ -182,7 +182,7 @@ test("a 1080p HEVC clip is ready with its 1080p copy, and its 720p copy follows"
 test("an event that asks for 720p only gives a 1080p HEVC clip a 720p copy and no 1080p one", async ({ browser, request }) => {
   test.slow();
   const host = await createPublished(browser, request, "video-720", PAST);
-  await editSettings(host.page, (sheet) => sheet.getByRole("group", { name: "Album", exact: true }).getByRole("group", { name: "Video sizes" }).getByLabel("1080p", { exact: true }).uncheck());
+  await editAlbum(host.page, (sheet) => sheet.getByRole("group", { name: "Video sizes" }).getByLabel("1080p", { exact: true }).uncheck());
   const priya = await guestGoing(browser, host.link, "Priya Nair");
   const api = apiOf(priya, host.link);
   const { item } = await uploadWhole(api, "clip-hevc-1080p.mp4", "video/mp4", HEVC_1080, 2000);
@@ -235,7 +235,7 @@ test("a finish before every part is refused, a clip over the length cap and a vi
   // Review Focus 1: the host lowers Largest video below the clip while its upload is reserved; the
   // rest of the parts and the finish still go through, and the next ask for the same clip is refused.
   expect(H264.length).toBeGreaterThan(1024 * 1024);
-  await editSettings(host.page, (sheet) => sheet.getByRole("group", { name: "Album", exact: true }).getByLabel("Largest video (MB)").fill("1"));
+  await editAlbum(host.page, (sheet) => sheet.getByLabel("Largest video (MB)").fill("1"));
   await sendParts(api, planned.id!, planned.partSize!, H264);
   const late = await finish(api, planned.id!);
   expect(late.status).toBe(200);
@@ -247,12 +247,12 @@ test("a finish before every part is refused, a clip over the length cap and a vi
   // upload limit, refused files or not, so a second guest, on an address of their own, asks.
   const mei = await guestGoing(browser, host.link, "Mei Tan");
   const second = apiOf(mei, host.link);
-  await editSettings(host.page, (sheet) => sheet.getByRole("group", { name: "Album", exact: true }).getByLabel("Longest video (min)").fill("1"));
+  await editAlbum(host.page, (sheet) => sheet.getByLabel("Longest video (min)").fill("1"));
   const long = await ask(second, [{ name: "clip-long.mp4", size: LONG.length, type: "video/mp4", durationMs: 61_000 }]);
   expect(long.body.uploads![0]).toMatchObject({ ok: false, problem: "tooLong" });
 
   // An event that takes no videos.
-  await editSettings(host.page, (sheet) => sheet.getByRole("group", { name: "Album", exact: true }).getByLabel("Allow videos").uncheck());
+  await editAlbum(host.page, (sheet) => sheet.getByLabel("Allow videos").uncheck());
   const none = await ask(second, [{ name: "clip-h264.mp4", size: 1000, type: "video/mp4", durationMs: 4000 }]);
   expect(none.body.uploads![0]).toMatchObject({ ok: false, problem: "videosNotAllowed" });
   await Promise.all([host.context.close(), priya.context().close(), mei.context().close()]);
@@ -276,7 +276,7 @@ test("the ask counts once against the upload limit, whatever the parts", async (
 test("a clip whose length the browser could not read is failed once probed, and its tile says why", async ({ browser, request }) => {
   test.slow();
   const host = await createPublished(browser, request, "video-unread", PAST);
-  await editSettings(host.page, (sheet) => sheet.getByRole("group", { name: "Album", exact: true }).getByLabel("Longest video (min)").fill("1"));
+  await editAlbum(host.page, (sheet) => sheet.getByLabel("Longest video (min)").fill("1"));
   const priya = await guestGoing(browser, host.link, "Priya Nair");
   const { item } = await uploadWhole(apiOf(priya, host.link), "clip-long.mp4", "video/mp4", LONG);
   expect(item.state).toBe("processing");

@@ -1,4 +1,4 @@
-import { chooseLayout, closeDesign, createDraft, createPublished, type DraftFields, openDesign, openMore, pickDesign, publishInEditor, setGuestList, toEditor } from "./events";
+import { openPerson, chooseLayout, closeDesign, createDraft, createPublished, type DraftFields, openDesign, openMore, pickDesign, publishInEditor, setGuestList, toEditor } from "./events";
 import { signUpVerified } from "./hosts";
 import { expect, test, type APIRequestContext, type Browser, type Page } from "./test";
 
@@ -11,6 +11,8 @@ import { expect, test, type APIRequestContext, type Browser, type Page } from ".
 const EDIT_LINK = /^https?:\/\/\S+\/r\/\S+$/;
 
 const PARTY = {
+  // The conversation asks for an email when the host does, which these tests are not about.
+  email: "none",
   layout: "Thread",
   title: "Ada’s party",
   start: "2027-03-06T15:00",
@@ -25,7 +27,7 @@ const PARTY = {
 } satisfies DraftFields;
 
 // An event that asks nothing but the name.
-const SIMPLE = { layout: "Thread", title: "Ada’s party", start: "2027-03-06T15:00", plusOnes: "0" } satisfies DraftFields;
+const SIMPLE = { layout: "Thread", title: "Ada’s party", start: "2027-03-06T15:00", plusOnes: "0", email: "none" } satisfies DraftFields;
 
 // The conversation under the host's bubbles, which the guest's answers join.
 const conversation = (page: Page) => page.getByRole("log");
@@ -137,7 +139,7 @@ test("a guest replies in the conversation: Going with a named plus-one, a questi
     timeout: 15_000,
   });
   await expect(doneBubble(page)).toBeInViewport();
-  await expect(doneBubble(page).getByRole("link", { name: "Add to calendar" })).toBeVisible();
+  await expect(doneBubble(page).getByText("Add to calendar", { exact: true })).toBeVisible();
   const shownLink = doneBubble(page).getByText(EDIT_LINK);
   await expect(shownLink).toBeVisible();
   await doneBubble(page).getByRole("button", { name: "Copy edit link" }).click();
@@ -161,7 +163,7 @@ test("a guest replies in the conversation: Going with a named plus-one, a questi
   await expect(page.locator('[data-slot="typing"]')).toHaveCount(0);
 
   // The host reads the answers.
-  await host.page.goto(`${host.page.url()}/guests`);
+  await openPerson(host.page, "Priya Nair");
   await expect(host.page.getByText("Tag and Piñata")).toBeVisible();
   await expect(host.page.getByText("Arjun")).toBeVisible();
 
@@ -182,7 +184,7 @@ test("a guest who can't go is asked only their name, then reads the done bubble"
   await expect(conversation(page).getByText(/Bringing anyone/)).toHaveCount(0);
   await expect(conversation(page).getByText(/Any allergies/)).toHaveCount(0);
   // Nothing to put in a calendar for a guest who is not coming.
-  await expect(doneBubble(page).getByRole("link", { name: "Add to calendar" })).toHaveCount(0);
+  await expect(doneBubble(page).getByText("Add to calendar", { exact: true })).toHaveCount(0);
   await host.context.close();
 });
 
@@ -271,7 +273,7 @@ test("the host's announcements arrive as dated bubbles, and the comments as one 
   const host = await createPublished(browser, request, "thread-social", SIMPLE);
 
   await openMore(host.page);
-  await host.page.getByRole("link", { name: "Announcements" }).click();
+  await host.page.getByRole("link", { name: "Updates" }).click();
   await host.page.getByLabel("Message").fill("Doors open at 2.30.");
   await host.page.getByRole("button", { name: "Send", exact: true }).click();
   await expect(host.page.getByLabel("Message")).toHaveValue("", { timeout: 15_000 });
@@ -307,7 +309,7 @@ test("the host's announcements arrive as dated bubbles, and the comments as one 
 
 test("a gallery poster keeps the Thread, its chips wear the theme's button style, and confetti falls for a Going", async ({ page, browser, request }) => {
   test.slow();
-  const host = await createPublished(browser, request, "thread-buttons", { title: "Ada’s party", start: "2027-03-06T15:00", plusOnes: "0" });
+  const host = await createPublished(browser, request, "thread-buttons", { title: "Ada’s party", start: "2027-03-06T15:00", plusOnes: "0", email: "none" });
   await toEditor(host.page);
   await pickDesign(host.page, "Theme", "Layout", /^Thread/);
   await expect.poll(() => guestHtml(request, host.link), { timeout: 15_000 }).toContain('data-layout="thread"');
@@ -351,7 +353,7 @@ test("a draft shows its host the draft line, and a cancelled event says it is cl
   const context = await browser.newContext();
   const hostPage = await context.newPage();
   await signUpVerified(hostPage, request, "thread-states");
-  const link = await createDraft(hostPage, { title: "Ada’s party", start: "2027-03-06T15:00", plusOnes: "0" });
+  const link = await createDraft(hostPage, { title: "Ada’s party", start: "2027-03-06T15:00", plusOnes: "0", email: "none" });
   const manage = hostPage.url();
   await chooseLayout(hostPage, link, "Thread");
 

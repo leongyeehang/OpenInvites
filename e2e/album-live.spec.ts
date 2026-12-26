@@ -1,5 +1,5 @@
 import { expectNoSeriousViolations } from "./axe";
-import { createPublished, editSettings, openSettings, savedAfter } from "./events";
+import { editAlbum, openAlbum, createPublished, savedAfter } from "./events";
 import { closeReply } from "./reply";
 import { expectStill } from "./still";
 import { clientAddress, expect, test, type Browser, type BrowserContextOptions, type Locator, type Page } from "./test";
@@ -31,7 +31,7 @@ async function guestGoing(browser: Browser, link: string, name: string, options:
 }
 
 const album = (page: Page) => page.locator('[data-slot="album"]');
-const albumGroup = (sheet: Locator) => sheet.getByRole("group", { name: "Album", exact: true });
+const albumGroup = (sheet: Locator) => sheet;
 const motionOf = (viewer: Locator) => viewer.locator('[data-slot="live-motion"]');
 const pictureOf = (viewer: Locator) => viewer.locator("[data-hold]");
 const playButton = (viewer: Locator) => viewer.getByRole("button", { name: "Play live photo" });
@@ -139,7 +139,7 @@ test("a motion photo is added as a live photo, wears the Live mark and plays whe
   await priya.mouse.up();
 
   // In the album vote (M8 ticket 12), its star is named by its label alone, without the Live mark.
-  const block = (await openSettings(host.page)).locator('[data-slot="voting-block"]');
+  const block = (await openAlbum(host.page)).locator('[data-slot="voting-block"]');
   await savedAfter(host.page, () => block.getByRole("button", { name: "Start voting" }).click());
   await expect(block).toHaveAttribute("data-state", "open");
   await host.page.goto(host.link);
@@ -150,7 +150,7 @@ test("a motion photo is added as a live photo, wears the Live mark and plays whe
 test("a live photo stays a photo", async ({ browser, request }) => {
   test.setTimeout(MOTION_MS + 120_000);
   const host = await createPublished(browser, request, "live-photo-approval", PAST);
-  await editSettings(host.page, (sheet) => albumGroup(sheet).getByLabel(APPROVE_PHOTOS).check());
+  await editAlbum(host.page, (sheet) => albumGroup(sheet).getByLabel(APPROVE_PHOTOS).check());
   const priya = await guestGoing(browser, host.link, "Priya Nair");
   await addLivePhoto(priya, "motion-photo.jpg: added, awaiting approval");
 
@@ -191,7 +191,7 @@ test("an iPhone guest is told what becomes of a Live Photo", async ({ browser, r
   await expect(album(iphone).getByLabel(/^Add photos/)).toHaveAccessibleDescription(new RegExp(`${NOTE.replace(/[.]/g, "\\.")}$`));
 
   // Where the event takes no videos, Save as Video is not suggested.
-  await editSettings(host.page, (sheet) => albumGroup(sheet).getByLabel("Allow videos").uncheck());
+  await editAlbum(host.page, (sheet) => albumGroup(sheet).getByLabel("Allow videos").uncheck());
   await iphone.reload();
   await expect(album(iphone).getByText(SHORT_NOTE)).toBeVisible();
   await expect(album(iphone).getByText(NOTE)).toHaveCount(0);

@@ -1,4 +1,4 @@
-import { APPROVAL, createPublished, type DraftFields, editSettings } from "./events";
+import { home, APPROVAL, createPublished, type DraftFields, editSettings, expectHeadcount, expectPeople, openPerson } from "./events";
 import { latestMailTo, linkIn, newHost } from "./hosts";
 import { clientAddress, expect, test, type Browser, type Page } from "./test";
 import { closeReply, openMyReply } from "./reply";
@@ -37,16 +37,18 @@ async function replyGoing(page: Page, link: string, name: string, email?: string
   await page.getByRole("button", { name: "Send RSVP" }).click();
 }
 
-// The host's word on one guest, from the section of the guest list the guest is in.
-async function decide(hostPage: Page, section: RegExp, name: string, button: "Approve" | "Decline") {
-  await hostPage.getByRole("region", { name: section }).getByRole("listitem").filter({ hasText: name }).getByRole("button", { name: button }).click();
+// The host's word on one guest, in the panel opened from the part of the People page the guest is in.
+async function decide(hostPage: Page, from: "pending" | "declined", name: string, button: "Approve" | "Decline") {
+  const panel = await openPerson(hostPage, name, from);
+  await panel.getByRole("button", { name: button }).click();
+  await expect(panel.getByRole("button", { name: button })).toHaveCount(0, { timeout: 15_000 });
 }
 
-// The host turns approval on or off in the editor's Settings sheet.
+// The host turns approval on or off in the event's Settings.
 async function setApproval(hostPage: Page, manage: string, on: boolean) {
   await hostPage.goto(manage);
   await editSettings(hostPage, async () => {
-    await hostPage.getByRole("group", { name: "Guests", exact: true }).getByLabel(APPROVAL).setChecked(on);
+    await hostPage.getByLabel(APPROVAL).setChecked(on);
   });
 }
 
@@ -61,7 +63,7 @@ test("a reply waits for the host, who approves it with an email; a guest waiting
   test.slow();
   const host = await createPublished(browser, request, "approval-walk", SUPPER);
   const manage = host.page.url();
-  const guests = `${manage}/guests`;
+  const guests = `${home(manage)}/people`;
   const [asha, mei, visitor] = [await newGuest(browser), await newGuest(browser), await newGuest(browser)];
   const ashaEmail = newHost("approval-asha").email;
 
@@ -77,20 +79,20 @@ test("a reply waits for the host, who approves it with an email; a guest waiting
     .poll(() => latestMailTo(request, host.email), { timeout: 30_000, message: "the host told Asha is waiting" })
     .toContain("Asha Menon replied to Ada’s supper club: Going, and is waiting for your approval.");
 
-  // The host sees her under Waiting for approval, at the top, and the dashboard counts her.
+  // The host sees her under To approve, first of the filters, and the dashboard counts her.
   await host.page.goto("/dashboard");
   await expect(host.page.getByRole("region", { name: "Next up", exact: true }).getByText("1 to approve", { exact: true })).toBeVisible();
   await host.page.goto(guests);
-  await expect(host.page.getByText(/ · 1 waiting for approval$/)).toBeVisible();
-  await expect(host.page.getByRole("heading", { level: 2 }).first()).toHaveText("Waiting for approval (1)");
-  await expect(host.page.getByRole("heading", { name: "Going (0)" })).toBeVisible();
-  await decide(host.page, /^Waiting for approval/, "Asha Menon", "Approve");
-  await expect(host.page.getByRole("region", { name: /^Going/ }).getByText("Asha Menon")).toBeVisible();
-  await expect(host.page.getByRole("heading", { name: "Waiting for approval (0)" })).toBeVisible();
-  // The host's decision is not a change of hers: her row says when she replied, and no more.
-  const ashaRow = host.page.getByRole("region", { name: /^Going/ }).getByRole("listitem").filter({ hasText: "Asha Menon" });
+  await expect(host.page.getByRole("navigation", { name: "Show" }).getByRole("link").nth(1)).toHaveText("To approve 1");
+  await expectPeople(host.page, { "To approve": 1, Going: 0 });
+  await decide(host.page, "pending", "Asha Menon", "Approve");
+  await openPerson(host.page, "Asha Menon", "going");
+  // The host's decision is not a change of hers: her panel says when she replied, and no more.
+  const ashaRow = host.page.locator('[data-slot="person"]');
   await expect(ashaRow).toContainText("Replied");
   await expect(ashaRow).not.toContainText("Changed");
+
+  await expectPeople(host.page, { "To approve": 0, Going: 1 });
 
   // Back on her page she is Going with the list open, and Mailpit has "You're in" with the event's
   // path.
@@ -147,10 +149,9 @@ test("a reply waits for the host, who approves it with an email; a guest waiting
 
   // The host declines her: her page says so, with the list and the comments still locked, and her
   // crafted comment is still refused.
-  await host.page.goto(guests);
-  await decide(host.page, /^Waiting for approval/, "Mei Lin", "Decline");
-  await expect(host.page.getByRole("region", { name: /^Declined/ }).getByText("Mei Lin")).toBeVisible();
-  await expect(host.page.getByRole("heading", { level: 2 }).last()).toHaveText("Declined (1)");
+  await decide(host.page, "pending", "Mei Lin", "Decline");
+  await openPerson(host.page, "Mei Lin", "declined");
+  await expectPeople(host.page, { Declined: 1 });
   await mei.reload();
   await openMyReply(mei);
   await expect(mei.getByRole("heading", { name: DECLINED })).toBeVisible();
@@ -171,9 +172,8 @@ test("a reply waits for the host, who approves it with an email; a guest waiting
   await expect(asha.getByText(comment)).toHaveCount(1);
 
   // The host changes their mind and approves Mei from Declined: the list and the comments open.
-  await host.page.goto(guests);
-  await decide(host.page, /^Declined/, "Mei Lin", "Approve");
-  await expect(host.page.getByRole("region", { name: /^Going/ }).getByText("Mei Lin")).toBeVisible();
+  await decide(host.page, "declined", "Mei Lin", "Approve");
+  await openPerson(host.page, "Mei Lin", "going");
   await mei.reload();
   await openMyReply(mei);
   await expect(mei.getByRole("heading", { name: "You’re going!" })).toBeVisible();
@@ -190,7 +190,7 @@ test("approving applies the capacity, with the waitlist's email, and turning app
   test.slow();
   const host = await createPublished(browser, request, "approval-capacity", { ...SUPPER, title: "Supper for one", plusOnes: "0", capacity: "1" });
   const manage = host.page.url();
-  const guests = `${manage}/guests`;
+  const guests = `${home(manage)}/people`;
   const [arjun, bea, chen, dev] = [await newGuest(browser), await newGuest(browser), await newGuest(browser), await newGuest(browser)];
   const beaEmail = newHost("approval-bea").email;
   const chenEmail = newHost("approval-chen").email;
@@ -205,12 +205,13 @@ test("approving applies the capacity, with the waitlist's email, and turning app
 
   // Arjun approved takes the place; Bea approved after him waits for one, and is told her place.
   await host.page.goto(guests);
-  await expect(host.page.getByText(/^0 people expected of 1 place/)).toBeVisible();
-  await decide(host.page, /^Waiting for approval/, "Arjun Rao", "Approve");
-  await expect(host.page.getByRole("region", { name: /^Going/ }).getByText("Arjun Rao")).toBeVisible();
-  await decide(host.page, /^Waiting for approval/, "Bea Lim", "Approve");
-  await expect(host.page.getByRole("region", { name: /^Waitlist/ }).getByText("Bea Lim")).toBeVisible();
-  await expect(host.page.getByText(/^1 person expected of 1 place · 1 going · 0 maybe · 0 can’t go · 1 on the waitlist$/)).toBeVisible();
+  await expectHeadcount(host.page, "0 people expected", "1 place left of 1");
+  await decide(host.page, "pending", "Arjun Rao", "Approve");
+  await openPerson(host.page, "Arjun Rao", "going");
+  await decide(host.page, "pending", "Bea Lim", "Approve");
+  await openPerson(host.page, "Bea Lim", "waitlisted");
+  await expectHeadcount(host.page, "1 person expected", "No places left of 1");
+  await expectPeople(host.page, { Going: 1, Maybe: 0, "Can’t go": 0, Waitlist: 1 });
   const beaMail = await latestMailTo(request, beaEmail);
   expect(beaMail).toContain("The host approved your reply to Supper for one, but the event is full, so you’re number 1 on the waitlist.");
   expect(new URL(linkIn(beaMail)).pathname).toBe(new URL(host.link).pathname);
@@ -239,16 +240,12 @@ test("approving applies the capacity, with the waitlist's email, and turning app
   await dev.reload();
   await openMyReply(dev);
   await expect(dev.getByRole("heading", { name: "You’re on the waitlist, number 3." })).toBeVisible();
-  await host.page.goto(guests);
-  await expect(host.page.getByRole("heading", { name: "Waitlist (3)" })).toBeVisible();
-  await expect(host.page.getByRole("heading", { name: /^Waiting for approval/ })).toHaveCount(0);
+  await expectPeople(host.page, { Waitlist: 3 });
+  await expect(host.page.getByRole("link", { name: /^To approve/ })).toHaveCount(0);
 
   // Turning it on again changes no reply.
   await setApproval(host.page, manage, true);
-  await host.page.goto(guests);
-  await expect(host.page.getByRole("heading", { name: "Waiting for approval (0)" })).toBeVisible();
-  await expect(host.page.getByRole("heading", { name: "Going (1)" })).toBeVisible();
-  await expect(host.page.getByRole("heading", { name: "Waitlist (3)" })).toBeVisible();
+  await expectPeople(host.page, { "To approve": 0, Going: 1, Waitlist: 3 });
 
   await closeAll(arjun, bea, chen, dev, host.page);
 });
@@ -287,9 +284,8 @@ test("the Broadsheet confirms a reply waiting for the host, which still waits on
     .poll(() => latestMailTo(request, host.email), { timeout: 30_000, message: "the host told Priya's changed reply still waits" })
     .toContain("Priya Nair’s reply to Supper at Mei’s is now Maybe. It is still waiting for your approval.");
 
-  await host.page.goto(`${host.page.url()}/guests`);
-  await decide(host.page, /^Waiting for approval/, "Priya Nair", "Decline");
-  await expect(host.page.getByRole("region", { name: /^Declined/ }).getByText("Priya Nair")).toBeVisible();
+  await decide(host.page, "pending", "Priya Nair", "Decline");
+  await openPerson(host.page, "Priya Nair", "declined");
   await priya.reload();
   await expect(priya.getByRole("heading", { name: DECLINED })).toBeVisible();
 
@@ -317,12 +313,12 @@ test("the Thread promises to ask the host, then says the reply was declined, in 
   test.slow();
   const host = await createPublished(browser, request, "approval-thread", {
     layout: "Thread",
+    email: "none",
     title: "Ada’s party",
     start: "2027-03-06T15:00",
     plusOnes: "0",
     approval: true,
   });
-  const guests = `${host.page.url()}/guests`;
   const [mei, priya] = [await newGuest(browser), await newGuest(browser)];
   const doneBubble = (page: Page) => page.locator('[data-slot="done"]');
   const replyAlone = async (page: Page, name: string) => {
@@ -341,9 +337,8 @@ test("the Thread promises to ask the host, then says the reply was declined, in 
   // Mei is approved, so her page shows the replies.
   await replyAlone(mei, "Mei Lin");
   await expect(doneBubble(mei)).toContainText("Thanks, Mei! I’ll check with the host and let you know.", { timeout: 15_000 });
-  await host.page.goto(guests);
-  await decide(host.page, /^Waiting for approval/, "Mei Lin", "Approve");
-  await expect(host.page.getByRole("region", { name: /^Going/ }).getByText("Mei Lin")).toBeVisible();
+  await decide(host.page, "pending", "Mei Lin", "Approve");
+  await openPerson(host.page, "Mei Lin", "going");
   await mei.reload();
   await expect(doneBubble(mei)).toContainText("You’re in, Mei!");
 
@@ -356,9 +351,8 @@ test("the Thread promises to ask the host, then says the reply was declined, in 
   await countedFor(mei);
 
   // Declined, Priya is told so in the Thread's done bubble, and still not counted.
-  await host.page.goto(guests);
-  await decide(host.page, /^Waiting for approval/, "Priya Nair", "Decline");
-  await expect(host.page.getByRole("region", { name: /^Declined/ }).getByText("Priya Nair")).toBeVisible();
+  await decide(host.page, "pending", "Priya Nair", "Decline");
+  await openPerson(host.page, "Priya Nair", "declined");
   await priya.reload();
   await expect(doneBubble(priya)).toContainText(DECLINED);
   await expect(priya.getByRole("button", { name: "Edit my details" })).toBeVisible();

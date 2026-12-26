@@ -1,6 +1,6 @@
 import sharp from "sharp";
 import { expect, test } from "./test";
-import { createDraft, createPublished, pickDesign, toEditor } from "./events";
+import { home, createDraft, createPublished, pickDesign, toEditor } from "./events";
 import { signUpVerified } from "./hosts";
 
 const EVENT = {
@@ -14,11 +14,13 @@ test("a host copies the link and holds up a code for it", async ({ browser, requ
   test.slow();
   const host = await createPublished(browser, request, "share", EVENT);
   await host.page.getByRole("link", { name: "Share" }).click();
-  await expect(host.page.getByRole("heading", { name: "Share this event" })).toBeVisible();
+  await expect(host.page).toHaveURL(/\/invite$/);
+  await expect(host.page.getByRole("heading", { level: 1, name: "Invite people" })).toBeVisible();
   await expect(host.page.getByText(host.link)).toBeVisible();
 
   // The code is drawn on the server, so it is in the page rather than fetched, and named with the
   // link it holds, for anyone who cannot scan it.
+  await host.page.getByText("QR code", { exact: true }).click();
   const qr = host.page.getByRole("img", { name: `QR code for ${host.link}` });
   await expect(qr.locator("svg")).toBeVisible();
 
@@ -98,12 +100,12 @@ test("resetting the link retires the old one and tells whoever still has it", as
   await page.goto(old);
   await expect(page.getByRole("heading", { name: "Ada’s birthday" })).toBeVisible();
 
-  await host.page.goto(`${host.page.url()}/share`);
+  await host.page.goto(`${home(host.page.url())}/settings`);
   await host.page.getByRole("button", { name: "Reset the link" }).click();
   await expect(host.page.getByText("Reset this event's link?")).toBeVisible();
   await host.page.getByRole("button", { name: "Reset it" }).click();
 
-  // The share screen comes back carrying the new link, so wait for the old one to go.
+  // Settings comes back carrying the new link, so wait for the old one to go.
   await expect(host.page.getByText(old, { exact: true })).toHaveCount(0, { timeout: 15_000 });
   const fresh = (await host.page.getByText(/^https?:\/\/\S+\/e\/[A-Za-z0-9-]+$/).textContent())!.trim();
   expect(fresh).not.toBe(old);

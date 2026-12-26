@@ -18,7 +18,7 @@ import { Button } from "@/components/ui/button";
 import { Field, FieldDescription, FieldLabel, FieldLegend, FieldSet } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
-import { useEditor } from "@/editor/status";
+import { useSaving } from "@/workspace/saving";
 import { CountText, useFresh } from "./fresh-count";
 import {
   addAwardAction,
@@ -75,17 +75,17 @@ function useFreshVotes(eventId: string) {
   return { read: fresh.read, ready: fresh.ready, failed: fresh.failed, votesOf };
 }
 
-// The album vote's block in the editor's Settings (M8 ticket 10), below the album's own and, like
-// it, outside the sheet's form, named "Album voting" so that it cannot be taken for the date poll
+// The album vote's block in the event's Album tab (M8 ticket 10), below the album's own
+// settings, named "Album voting" so that it cannot be taken for the date poll
 // (the voting part's review): Start voting, once the album is open; then Close voting or Reopen
 // voting, which asks first while a tie-break has been held (`tiebreak`; reopen-voting.tsx), and
 // Turn off voting, confirmed with the number of votes it deletes. Each press is saved
-// on its own through the editor's save status, and the page, refreshed by the action, draws the
+// on its own through the save status under it, and the page, refreshed by the action, draws the
 // block in its new state; a press the site refuses, or that never reaches it, is reported there
 // and undone on the screen, never shown as saved (review fix, ticket 13). Whatever the state, the
 // awards (ticket 13), whether guests see who added each item (ticket 11), who may vote and the time
 // voting closes by itself (ticket 14), saved the same way. While open, the way to tell guests: the
-// Announcements page with the message written (ticket 14). While the host has the album switched
+// Updates page with the message written (ticket 14). While the host has the album switched
 // off in Arrange (`albumOff`), the block says so where it would say when the album opens, and has no
 // way to tell guests, who would find no album (the whole-branch review, finding 2).
 export function VotingBlock({
@@ -110,7 +110,7 @@ export function VotingBlock({
   closing: Closing;
 }) {
   const t = useTranslations("Voting.block");
-  const { save } = useEditor();
+  const { save } = useSaving();
   const id = useId();
   const [confirming, setConfirming] = useState(false);
   const [shownNames, setShownNames] = useState(names);
@@ -124,7 +124,7 @@ export function VotingBlock({
     if (error === "past" || error === "invalid") return t(`closes.${error}`);
     return t("failed");
   };
-  // A press saved through the editor's status: `undo` puts the screen back when it did not go through.
+  // A press saved through the status beside the block: `undo` puts the screen back when it did not go through.
   const run = (action: () => Promise<{ error?: Refusal }>, undo?: () => void) =>
     save(async () => {
       let error: Refusal | undefined;
@@ -154,7 +154,7 @@ export function VotingBlock({
     );
   };
   return (
-    <FieldSet className="mt-6 gap-3" data-slot="voting-block" data-state={state}>
+    <FieldSet className="gap-3" data-slot="voting-block" data-state={state}>
       <FieldLegend variant="label">{t("title")}</FieldLegend>
       {state === "off" ? (
         <>
@@ -230,7 +230,7 @@ export function VotingBlock({
           </div>
           {state === "open" && !albumOff && (
             <Link
-              href={`/events/${eventId}/announcements?draft=voting`}
+              href={`/events/${eventId}/updates?draft=voting`}
               className="self-start rounded-sm text-sm underline underline-offset-4 hover:opacity-80 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
             >
               {t("announce")}
@@ -287,7 +287,7 @@ type Fresh = ReturnType<typeof useFreshVotes>;
 //
 // Review fixes (M8 ticket 15): a field read empty when left keeps the saved time and shows it
 // again, since a date and time partly erased reads empty too; and a time typed whole is saved when
-// the Settings sheet closes with the field still focused (Escape leaves it without a blur), not
+// the page is left with the field still focused (Escape leaves it without a blur), not
 // as it is typed, which would send each part Chrome reports on its way (the minute's "4" of "45").
 function ClosingTime({ eventId, closing, run }: { eventId: string; closing: Closing; run: Run }) {
   const t = useTranslations("Voting.block.closes");

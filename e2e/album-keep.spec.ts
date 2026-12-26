@@ -3,7 +3,7 @@ import { dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
 import sharp from "sharp";
 import { expectNoSeriousViolations } from "./axe";
-import { createPublished, openMore, openSettings } from "./events";
+import { openAlbum, home, createPublished, openSettings } from "./events";
 import { mailCountTo, mailText, mailTo, newHost } from "./hosts";
 import { sql } from "./instances";
 import { closeReply, openMyReply } from "./reply";
@@ -98,7 +98,7 @@ test("the hosts, and nobody else, download the whole album and the guest list", 
   test.slow();
   const host = await createPublished(browser, request, "album-zip", { ...PAST, askEmail: true });
   const editor = host.page.url();
-  const id = editor.split("/").pop()!;
+  const id = home(editor).split("/").pop()!;
   const priya = await guestGoing(browser, host.link, "=Priya", newHost("csv").email);
   const [garden, cake] = [await photo("garden.jpg", "#2f6b3a"), await photo("cake.jpg", "#c0506a", 800, 600)];
   // One after the other: the album is in the order they were added.
@@ -106,7 +106,7 @@ test("the hosts, and nobody else, download the whole album and the guest list", 
   await add(priya, cake);
 
   await host.page.goto(editor);
-  const settings = await openSettings(host.page);
+  const settings = await openAlbum(host.page);
   const [zip] = await Promise.all([host.page.waitForEvent("download"), settings.getByRole("link", { name: "Download the album" }).click()]);
   expect(zip.suggestedFilename()).toBe("Ada’s garden party.zip");
   const archive = await readFile((await zip.path())!);
@@ -114,8 +114,8 @@ test("the hosts, and nobody else, download the whole album and the guest list", 
   const first = archive.subarray(30 + archive.readUInt16LE(26) + archive.readUInt16LE(28), 30 + archive.readUInt16LE(26) + archive.readUInt16LE(28) + archive.readUInt32LE(18));
   expect(await sharp(first).metadata()).toMatchObject({ width: 3000, height: 2000 });
 
-  await host.page.goto(`${editor}/guests`);
-  const [list] = await Promise.all([host.page.waitForEvent("download"), host.page.getByRole("link", { name: "Download as a spreadsheet" }).click()]);
+  await host.page.goto(`${home(editor)}/people`);
+  const [list] = await Promise.all([host.page.waitForEvent("download"), host.page.getByRole("link", { name: "Download list" }).click()]);
   expect(list.suggestedFilename()).toBe("Ada’s garden party.csv");
   const rows = (await readFile((await list.path())!, "utf8")).split("\r\n");
   expect(rows[0]).toBe("\ufeffName,Status,Plus-ones,Names of plus-ones,Email,Phone number,Replied");
@@ -129,7 +129,7 @@ test("the hosts, and nobody else, download the whole album and the guest list", 
 test("the hosts download a keepsake that opens without the site, with nothing private in it", async ({ browser, request }, info) => {
   test.slow();
   const host = await createPublished(browser, request, "keepsake", { ...PAST, location: "The town hall", description: "Come & dance", askEmail: true });
-  const id = host.page.url().split("/").pop()!;
+  const id = home(host.page).split("/").pop()!;
   const email = newHost("keepsake-priya").email;
   const priya = await guestGoing(browser, host.link, "Priya <Nair>", email);
   await add(priya, await photo("garden.jpg", "#2f6b3a"));
@@ -137,7 +137,7 @@ test("the hosts download a keepsake that opens without the site, with nothing pr
   await priya.getByRole("button", { name: "Post" }).click();
   await expect(priya.getByText("What a night!")).toBeVisible({ timeout: 15_000 });
 
-  const [zip] = await Promise.all([host.page.waitForEvent("download"), (await openMore(host.page)).getByRole("link", { name: "Download a keepsake" }).click()]);
+  const [zip] = await Promise.all([host.page.waitForEvent("download"), (await openSettings(host.page)).getByRole("link", { name: "Download a keepsake" }).click()]);
   expect(zip.suggestedFilename()).toBe("Ada’s garden party keepsake.zip");
   const archive = await readFile((await zip.path())!);
   expect(namesIn(archive)).toEqual(["index.html", "photos/001 Priya Nair.webp"]);
@@ -180,7 +180,7 @@ test("the photo wall shows a photo soon after a guest adds it, with the code to 
   test.slow();
   const host = await createPublished(browser, request, "photo-wall", PAST);
   const editor = host.page.url();
-  await (await openMore(host.page)).getByRole("link", { name: "Photo wall" }).click();
+  await (await openAlbum(host.page)).getByRole("link", { name: "Photo wall" }).click();
   const wall = host.page.getByRole("main");
   await expect(wall).toContainText("Photos will appear here as guests add them.");
   await expect(wall).toContainText("Scan to add your photos");
@@ -191,10 +191,10 @@ test("the photo wall shows a photo soon after a guest adds it, with the code to 
   await expect(wall.getByRole("img", { name: "A photo from the album" })).toBeVisible({ timeout: 30_000 });
   await expect(wall).not.toContainText("Priya");
   await wall.getByRole("link", { name: "Back to the event" }).click();
-  await expect(host.page).toHaveURL(editor);
+  await expect(host.page).toHaveURL(home(editor));
 
   // Only a host's: a guest who tries the address is sent to sign in.
-  await priya.goto(`${editor}/wall`);
+  await priya.goto(`${home(editor)}/wall`);
   await expect(priya).toHaveURL(/\/sign-in/);
   await Promise.all([host.context.close(), priya.context().close()]);
 });
@@ -205,7 +205,7 @@ test("the guests who came are written to the morning after with the way to the a
   // for two days, in the event's zone.
   const ended = new Date(Date.now() - 30 * 3_600_000).toISOString().slice(0, 10);
   const host = await createPublished(browser, request, "morning-after", { title: "Ada’s garden party", start: `${ended}T01:00`, timeZone: "UTC", plusOnes: "0", askEmail: true });
-  const id = host.page.url().split("/").pop()!;
+  const id = home(host.page).split("/").pop()!;
   const email = newHost("came").email;
   const priya = await guestGoing(browser, host.link, "Priya Nair", email);
   await add(priya, await photo("garden.jpg", "#2f6b3a"));

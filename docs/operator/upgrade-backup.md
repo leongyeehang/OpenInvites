@@ -36,6 +36,22 @@ Going back to an older release after a newer one has migrated the database is no
 Restore the backup you took before upgrading instead, as in
 [Going back to an older release](#going-back-to-an-older-release).
 
+### Upgrading to 0.11
+
+No migration: the database is as 0.10 left it, and the upgrade sends nobody an email. Every event
+keeps the settings, replies, invites and links it has. 0.10 can be put back by itself.
+
+- **An event opens on its Overview.** `/events/<id>` was its editor, which is now at
+  `/events/<id>/edit`; a draft still goes there. Guests and Invites are one page, People. Links in
+  emails already sent, hosts' bookmarks and the `manageUrl` of a webhook keep working: every address
+  a page had leads to where it is now.
+- **New events ask guests for an email, as optional,** where they asked for none, so that reminders,
+  which were on, reach somebody. Only events made after the upgrade start so, and a site without
+  mail still asks for none.
+- **An invited person who replied through the event link** with the email they were invited by
+  counts as having replied: they are one person in People, are no longer among those who have not
+  replied, and "Send to everyone not yet sent" leaves them out.
+
 ### Upgrading to 0.10
 
 Two migrations, `0066` and `0067`, run as the app starts. They add three tables and change nothing

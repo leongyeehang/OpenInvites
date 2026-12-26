@@ -2,25 +2,25 @@ import { readFileSync } from "node:fs";
 import sharp from "sharp";
 import { expectNoSeriousViolations } from "./axe";
 import {
-  addSection,
+  editAlbum, home, openAlbum, addSection,
   arrange,
   arrangeSheet,
   chooseLayout,
   closeSheets,
   createPublished,
-  editSettings,
   openArrange,
   openMore,
   openRow,
   openSettings,
   savedAfter,
   saveStatus,
+  toEditor,
   sectionOrder,
   setGuestList,
   setSchedule,
   setWhen,
   writeLink,
-  writeNote,
+  writeNote
 } from "./events";
 import { tabTo } from "./focus";
 import { closeReply, rsvpSheet } from "./reply";
@@ -254,7 +254,7 @@ test("Who's coming", async ({ browser, request }) => {
   await expect(section(priya, "details")).toBeVisible();
   await expect(section(priya, "guests")).toHaveCount(0);
   expect(await priya.content()).not.toContain("Mei Lin");
-  await host.page.goto(`${editor}/guests`);
+  await host.page.goto(`${home(editor)}/people`);
   await expect(host.page.getByText("Priya Nair")).toBeVisible();
   await expect(host.page.getByText("Mei Lin")).toBeVisible();
 
@@ -269,20 +269,20 @@ test("Who's coming", async ({ browser, request }) => {
   await Promise.all([host.context.close(), mei.context().close(), priya.context().close(), visitor.context().close()]);
 });
 
-test("the Letter's switch is the Invites page's", async ({ browser, request }) => {
+test("the Letter's switch is the one on Invite people", async ({ browser, request }) => {
   test.slow();
   const host = await createPublished(browser, request, "sections-letter", EVENT);
   const editor = host.page.url();
   await arrange(host.page, async (sheet) => {
     const letter = sheet.getByRole("switch", { name: "Personal letter" });
-    await expect(letter).toHaveAccessibleDescription("Guests you invite personally read the letter you write them on the Invites page.");
+    await expect(letter).toHaveAccessibleDescription("Guests you invite personally read the letter you write them under Invite people or in People.");
     await expect(letter).not.toBeChecked();
     await letter.click();
     await expect(letter).toBeChecked();
   });
 
-  // On in Arrange, on on the Invites page; off there, off in Arrange.
-  await host.page.goto(`${editor}/invites`);
+  // On in Arrange, on on Invite people; off there, off in Arrange.
+  await host.page.goto(`${home(editor)}/invite`);
   const letters = host.page.getByRole("checkbox", { name: "Personal letters" });
   await expect(letters).toBeChecked();
   await expect(host.page.getByRole("textbox", { name: "Letter", exact: true })).toBeVisible();
@@ -319,7 +319,7 @@ const PARTY = { ...EVENT, location: "12 Orchard Road", description: "Bring a jum
 // sends one, and comes back to the editor.
 async function announce(page: Page, text: string) {
   const editor = page.url();
-  await page.goto(`${editor}/announcements`);
+  await page.goto(`${home(editor)}/updates`);
   const message = page.getByLabel("Message");
   await message.fill(text);
   await page.getByRole("button", { name: "Send", exact: true }).click();
@@ -661,7 +661,7 @@ test("Countdown", async ({ browser, request }) => {
 
   // Nor has a draft with no date yet, until it has one.
   await host.page.goto("/events/new");
-  await expect(host.page).toHaveURL(/\/events\/[0-9a-f-]{36}$/, { timeout: 20_000 });
+  await expect(host.page).toHaveURL(/\/events\/[0-9a-f-]{36}\/edit$/, { timeout: 20_000 });
   await arrange(host.page, (sheet) => sheet.getByRole("switch", { name: "Countdown" }).click());
   await expect(section(host.page, "details")).toBeVisible();
   await expect(section(host.page, "countdown")).toHaveCount(0);
@@ -859,7 +859,7 @@ test("Notes and Links stay on the page", async ({ browser, request }) => {
   // Nor on the locked page, once the host turns Invite-only on.
   const settings = await openSettings(host.page);
   await savedAfter(host.page, () =>
-    settings.getByRole("group", { name: "Guests", exact: true }).getByLabel("Invite-only: only people on the invite list can open the invitation", { exact: true }).check(),
+    settings.getByLabel("Only people you invite", { exact: true }).check(),
   );
   const locked = await (await request.get(host.link)).text();
   expect(locked).toContain("A private invitation");
@@ -923,8 +923,8 @@ test("a duplicate keeps its Notes and Links", async ({ browser, request }) => {
   const host = await createPublished(browser, request, "sections-duplicate", EVENT);
   await noteAndLinks(host.page);
   await openMore(host.page);
-  await host.page.getByRole("button", { name: "Duplicate" }).click();
-  await expect(host.page).toHaveURL(/\/events\/[0-9a-f-]{36}\?from=[0-9a-f-]{36}$/, { timeout: 15_000 });
+  await host.page.getByRole("button", { name: "Make a copy" }).click();
+  await expect(host.page).toHaveURL(/\/events\/[0-9a-f-]{36}\/edit\?from=[0-9a-f-]{36}$/, { timeout: 15_000 });
   await expect(note(host.page).locator("strong")).toHaveText(NOTE.bold);
   await expect(links(host.page)).toContainText("Our list");
   await expect(links(host.page)).toContainText("example.com");
@@ -938,7 +938,7 @@ test("Notes and Links where nobody else looks", async ({ browser, request }) => 
   const host = await createPublished(browser, request, "sections-elsewhere", EVENT);
   const published = host.page.url();
   await host.page.goto("/events/new");
-  await expect(host.page).toHaveURL(/\/events\/[0-9a-f-]{36}$/, { timeout: 20_000 });
+  await expect(host.page).toHaveURL(/\/events\/[0-9a-f-]{36}\/edit$/, { timeout: 20_000 });
   await arrange(host.page, (sheet) => sheet.getByRole("switch", { name: "Countdown" }).click());
   await noteAndLinks(host.page);
   await expect(note(host.page)).toContainText(NOTE.bold);
@@ -1092,7 +1092,7 @@ test("the mosaic's first picture fills its two rows beside waiting items", async
   await host.page.goto(host.link);
   await addPhotos(host.page, [await jpeg("lake.jpg", "#d07a3a")], 1);
   await host.page.goto(editor);
-  await editSettings(host.page, (sheet) => sheet.getByRole("group", { name: "Album", exact: true }).getByLabel("Approve photos before they’re shown").check());
+  await editAlbum(host.page, (sheet) => sheet.getByLabel("Approve photos before they’re shown").check());
   await chooseStyle(host.page, "Album", "Mosaic");
   const mei = await guestGoing(browser, host.link, "Mei Nakamura");
   await addPhotos(mei, [await jpeg("garden.jpg", "#2f6b3a"), await jpeg("cake.jpg", "#c0506a")], 3);
@@ -1113,10 +1113,10 @@ test("the mosaic's first picture fills its two rows beside waiting items", async
 test("the vote control in every style", async ({ browser, request }) => {
   test.setTimeout(180_000);
   const host = await createPublished(browser, request, "sections-album-vote", STARTED);
-  const block = (await openSettings(host.page)).locator('[data-slot="voting-block"]');
+  const block = (await openAlbum(host.page)).locator('[data-slot="voting-block"]');
   await savedAfter(host.page, () => block.getByRole("button", { name: "Start voting", exact: true }).click());
   await expect(block).toHaveAttribute("data-state", "open");
-  await host.page.keyboard.press("Escape");
+  await toEditor(host.page);
   const priya = await guestGoing(browser, host.link, "Priya Nair");
   await addPhotos(priya, [await jpeg("lake.jpg", "#d07a3a"), await jpeg("garden.jpg", "#2f6b3a")], 2);
   const mei = await guestGoing(browser, host.link, "Mei Nakamura");

@@ -25,8 +25,9 @@ import { parseHostEdit, parseRsvpForm, type RsvpFormFields } from "./form";
 import { findRsvpOnThisDevice, guestRsvp, type SaveRsvpResult } from "./guest";
 import { repliesAtLimit } from "./limit";
 import { tellWebhooks } from "@/webhooks";
+import { redrawEvent } from "@/workspace/redraw";
 import { notifyHostsOfRsvp } from "./notify-hosts";
-import { approveRsvp, countHeadcount, countItemsOf, declineRsvp, deleteRsvp, editRsvpAsHost, moveToGoing, saveRsvp } from "./repository";
+import { approveAll, approveRsvp, countHeadcount, countItemsOf, declineRsvp, deleteRsvp, editRsvpAsHost, moveToGoing, saveRsvp } from "./repository";
 import { rsvpCookieName, rsvpCookieOptions } from "./token";
 import { needsCode } from "./verification";
 import { eventPaths } from "@/events/slug";
@@ -189,10 +190,8 @@ export async function editGuestAction(
   if (changed) {
     sendQueuedMail(changed.mailed);
     await notifyHostsOfRsvp(event, changed.previous, changed.current, changed.stands);
-    // A changed email reaches the invite the reply is tied to (repository.ts, editRsvpAsHost).
-    if (changed.current.inviteId) revalidatePath(`/events/${eventId}/invites`);
   }
-  revalidatePath(`/events/${eventId}/guests`);
+  redrawEvent(eventId);
   return { success: t("saved") };
 }
 
@@ -208,7 +207,7 @@ export async function moveToGoingAction(eventId: string, rsvpId: string): Promis
     sendQueuedMail(moved.mailed);
     await notifyHostsOfRsvp(event, moved.previous, moved.current);
   }
-  revalidatePath(`/events/${eventId}/guests`);
+  redrawEvent(eventId);
 }
 
 // The host's Approve on a reply waiting for their approval, or one they declined (spec,
@@ -223,7 +222,19 @@ export async function approveGuestAction(eventId: string, rsvpId: string): Promi
     sendQueuedMail(approved.mailed);
     await tellWebhooks(event.id, "reply.saved", { reply: approved.current, previous: approved.previous });
   }
-  revalidatePath(`/events/${eventId}/guests`);
+  redrawEvent(eventId);
+}
+
+// Approve all, where more than one waits: each as one Approve would have it, in the order they
+// replied, so those past the capacity join the waitlist, and each who gave an email is told.
+export async function approveAllAction(eventId: string): Promise<FormState> {
+  const [host, t] = await Promise.all([requireHost(), getTranslations("Workspace.people")]);
+  const event = await findHostEvent(host.id, eventId);
+  if (!event || !can(event.role, "guests")) return { error: (await getTranslations("Guests"))("errors.notFound") };
+  const { approved, mailed } = await approveAll(event.id);
+  sendQueuedMail(mailed);
+  redrawEvent(eventId);
+  return { success: t("approvedAll", { count: approved }) };
 }
 
 // The host's Decline on a reply waiting for their approval (spec, "Approval"). Nobody is emailed:
@@ -234,11 +245,11 @@ export async function declineGuestAction(eventId: string, rsvpId: string): Promi
   if (!event || !can(event.role, "guests")) return;
   const declined = await declineRsvp(event.id, rsvpId);
   if (declined) await tellWebhooks(event.id, "reply.saved", { reply: declined.current, previous: declined.previous });
-  revalidatePath(`/events/${eventId}/guests`);
+  redrawEvent(eventId);
 }
 
 // A host taking a guest's RSVP off the list. One made through a personal invite takes the invite
-// with it (repository.ts, deleteRsvp), so the invites page is drawn again too.
+// with it (repository.ts, deleteRsvp).
 export async function removeGuestAction(eventId: string, rsvpId: string): Promise<void> {
   const host = await requireHost();
   const event = await findHostEvent(host.id, eventId);
@@ -246,6 +257,5 @@ export async function removeGuestAction(eventId: string, rsvpId: string): Promis
   const { removed, mailed } = await deleteRsvp(event.id, rsvpId, "host");
   sendQueuedMail(mailed);
   await notifyHostsOfRsvp(event, removed, undefined);
-  revalidatePath(`/events/${eventId}/guests`);
-  revalidatePath(`/events/${eventId}/invites`);
+  redrawEvent(eventId);
 }

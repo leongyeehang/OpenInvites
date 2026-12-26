@@ -1,6 +1,6 @@
 import sharp from "sharp";
 import { expectNoSeriousViolations } from "./axe";
-import { arrange, createPublished, editSettings, openMore, openSettings, savedAfter, saveStatus, setGuestList, setWhen, utcFromNow } from "./events";
+import { openPerson, editAlbum, home, openAlbum, arrange, createPublished, savedAfter, saveStatus, toEditor, setGuestList, setWhen, utcFromNow } from "./events";
 import { signUpVerified } from "./hosts";
 import { exec } from "./instances";
 import { closeReply } from "./reply";
@@ -118,6 +118,10 @@ function rsvpIdOf(link: string, name: string): string {
   return id;
 }
 
+// How the block's last press was saved, said under it: the last status on the Album tab, where each
+// part has its own.
+const votingStatus = (page: Page) => saveStatus(page).last();
+
 // A press in the block, saved through the editor's save status, and the state it leaves.
 async function press(page: Page, block: Locator, name: string, state: "off" | "open" | "closed") {
   await savedAfter(page, () => block.getByRole("button", { name, exact: true }).click());
@@ -127,16 +131,16 @@ async function press(page: Page, block: Locator, name: string, state: "off" | "o
 // The Settings sheet's Voting block from start to off, in two tests of at most two axe reads each:
 // four reads in one ran out of its 90 s at two workers beside the other voting tests (ticket 26's
 // run), as the editor's sheets did in accessibility.spec.ts (a381877).
-test("the host starts the album vote from Settings", async ({ browser, request }) => {
+test("the host starts the album vote from the Album tab", async ({ browser, request }) => {
   test.slow();
   const host = await createPublished(browser, request, "album-voting", PAST);
-  const sheet = await openSettings(host.page);
+  const sheet = await openAlbum(host.page);
   const block = votingBlock(sheet);
   // Named "Album voting", so that it cannot be taken for the date poll's block (review fix).
   await expect(sheet.getByRole("group", { name: "Album voting", exact: true })).toHaveAttribute("data-slot", "voting-block");
   await expect(block).toHaveAttribute("data-state", "off");
   await expect(block).toContainText("Guests pick their favourite photos and videos. Each person has one vote in each award.");
-  await expectNoSeriousViolations(host.page, "the Settings sheet with the vote off, its award rows shown");
+  await expectNoSeriousViolations(host.page, "the Album tab with the vote off, its award rows shown");
 
   await press(host.page, block, "Start voting", "open");
   await expect(block).toContainText("Voting is open");
@@ -147,7 +151,7 @@ test("the host starts the album vote from Settings", async ({ browser, request }
 test("the host closes, reopens and turns off the album vote from Settings", async ({ browser, request }) => {
   test.slow();
   const host = await createPublished(browser, request, "album-voting-close", PAST);
-  const block = votingBlock(await openSettings(host.page));
+  const block = votingBlock(await openAlbum(host.page));
   await press(host.page, block, "Start voting", "open");
 
   await press(host.page, block, "Close voting", "closed");
@@ -175,13 +179,13 @@ test("the host closes, reopens and turns off the album vote from Settings", asyn
   // The vote's state is the event's, not the sheet's: it is there after a reload.
   await press(host.page, block, "Start voting", "open");
   await host.page.reload();
-  await expect(votingBlock(await openSettings(host.page))).toHaveAttribute("data-state", "open");
+  await expect(votingBlock(await openAlbum(host.page))).toHaveAttribute("data-state", "open");
   await host.context.close();
 });
 
 test("voting cannot start before the album opens", async ({ browser, request }) => {
   const host = await createPublished(browser, request, "album-voting-ahead", AHEAD);
-  const block = votingBlock(await openSettings(host.page));
+  const block = votingBlock(await openAlbum(host.page));
   await expect(block).toHaveAttribute("data-state", "off");
   const start = block.getByRole("button", { name: "Start voting" });
   await expect(start).toBeDisabled();
@@ -195,15 +199,15 @@ test("while voting is open a guest's page leaves out who added each item, and th
   const editor = host.page.url();
   // The album is the only place on the page a guest's name could be. The host keeps each item's
   // camera, which is left out with the name (M8 ticket 12).
-  await editSettings(host.page, async (sheet) => {
-    await sheet.getByRole("group", { name: "Album", exact: true }).getByLabel(KEEP_CAMERA).check();
+  await editAlbum(host.page, async (sheet) => {
+    await sheet.getByLabel(KEEP_CAMERA).check();
   });
   await hideGuestsAndComments(host.page);
 
   const uploader = await guestGoing(browser, host.link, UPLOADER);
   await addPhoto(uploader, EXIF_PHOTO);
   const theirs = rsvpIdOf(host.link, UPLOADER);
-  const block = votingBlock(await openSettings(host.page));
+  const block = votingBlock(await openAlbum(host.page));
   await press(host.page, block, "Start voting", "open");
 
   // Ana sees the photo, and nothing of who added it: not on the tile, not in the viewer, not in
@@ -254,7 +258,7 @@ test("while voting is open a guest's page leaves out who added each item, and th
 
   // Closed, the vote shows Ana the names again, and the camera with them.
   await host.page.goto(editor);
-  await press(host.page, votingBlock(await openSettings(host.page)), "Close voting", "closed");
+  await press(host.page, votingBlock(await openAlbum(host.page)), "Close voting", "closed");
   await ana.reload();
   await expect(album(ana).getByRole("button", { name: `Photo 1 by ${UPLOADER}`, exact: true })).toBeVisible();
   expect((await sent(ana, host.link)).html).toContain(CAMERA);
@@ -273,7 +277,7 @@ test("Never keeps names from guests whatever the vote, and Always shows them whi
   await expect(album(ana).getByRole("button", { name: `Photo 1 by ${UPLOADER}`, exact: true })).toBeVisible();
 
   // The choice is in the Voting block whatever the vote's state, with its hint.
-  const names = votingBlock(await openSettings(host.page)).getByRole("group", { name: "Who added each item" });
+  const names = votingBlock(await openAlbum(host.page)).getByRole("group", { name: "Who added each item" });
   await expect(names).toHaveAccessibleDescription("Hosts and the person who added an item always see who did.");
   await expect(names.getByLabel("Shown after voting closes")).toBeChecked();
   await savedAfter(host.page, () => names.getByLabel("Never shown to guests").check());
@@ -295,7 +299,7 @@ test("Never keeps names from guests whatever the vote, and Always shows them whi
 
   // The choice is the event's: there after a reload.
   await host.page.reload();
-  const again = votingBlock(await openSettings(host.page));
+  const again = votingBlock(await openAlbum(host.page));
   await expect(again.getByLabel("Never shown to guests")).toBeChecked();
   await savedAfter(host.page, () => again.getByLabel("Always shown").check());
   await press(host.page, again, "Start voting", "open");
@@ -333,7 +337,7 @@ async function vote(page: Page, button: Locator) {
 
 // The host starts voting from the editor's Settings, which stay open on the Voting block.
 async function startVoting(page: Page): Promise<Locator> {
-  const block = votingBlock(await openSettings(page));
+  const block = votingBlock(await openAlbum(page));
   await press(page, block, "Start voting", "open");
   return block;
 }
@@ -416,7 +420,7 @@ test("a guest votes, moves the vote and takes it back, and sees counts only once
 test("a pending item takes no vote, and a host votes but not for their own", async ({ browser, request }) => {
   test.slow();
   const host = await createPublished(browser, request, "album-vote-pending", PAST);
-  await editSettings(host.page, (sheet) => sheet.getByRole("group", { name: "Album", exact: true }).getByLabel("Approve photos before they’re shown").check());
+  await editAlbum(host.page, (sheet) => sheet.getByLabel("Approve photos before they’re shown").check());
   const editor = host.page.url();
   await host.page.goto(host.link);
   await addPhotos(host.page, [await photo("toast.jpg", "#e0b040")], 1);
@@ -506,7 +510,7 @@ test("turning voting off says how many votes go", async ({ browser, request }) =
   await vote(mei, star(mei, "Photo 2"));
 
   await host.page.reload();
-  const block = votingBlock(await openSettings(host.page));
+  const block = votingBlock(await openAlbum(host.page));
   const confirm = host.page.getByRole("alertdialog", { name: "Turn off voting?" });
   const turnItOff = confirm.getByRole("button", { name: "Turn it off" });
 
@@ -555,9 +559,7 @@ const isAction = (route: Route) => route.request().method() === "POST" && route.
 
 // The owner's co-host link from the event's Hosts page (co-hosts.spec.ts), accepted by `coHost`.
 async function addCoHost(owner: Page, editor: string, coHost: Page) {
-  await owner.goto(editor);
-  await openMore(owner);
-  await owner.getByRole("link", { name: "Hosts", exact: true }).click();
+  await owner.goto(`${home(editor)}/hosts`);
   await owner.getByRole("button", { name: "Make a co-host link" }).click();
   const link = owner.getByRole("textbox", { name: "Co-host link" });
   await expect(link).toBeVisible({ timeout: 15_000 });
@@ -588,7 +590,7 @@ test("a co-host's vote is counted only while they host the event, and again once
   await expect(count(owner.page, "Photo 1")).toHaveAccessibleName("1 vote");
 
   // Removed, the co-host's vote is not counted; its row stays.
-  await owner.page.goto(`${editor}/hosts`);
+  await owner.page.goto(`${home(editor)}/hosts`);
   await owner.page.getByRole("listitem").filter({ hasText: coHost.name }).getByRole("button", { name: "Remove" }).click();
   await owner.page.getByRole("alertdialog").getByRole("button", { name: "Remove", exact: true }).click();
   await expect(owner.page.getByText(coHost.name)).toHaveCount(0);
@@ -633,10 +635,10 @@ async function photoAndVideo(browser: Browser, link: string): Promise<Page> {
   return priya;
 }
 
-test("the host adds, renames, orders and removes awards in Settings", async ({ browser, request }) => {
+test("the host adds, renames, orders and removes awards on the Album tab", async ({ browser, request }) => {
   test.slow();
   const host = await createPublished(browser, request, "album-awards", AHEAD);
-  const sheet = await openSettings(host.page);
+  const sheet = await openAlbum(host.page);
   const awards = awardsBlock(sheet);
   await expect(awards).toHaveAccessibleDescription("Each person gets one vote in every award.");
   await expect.poll(awardNames(awards)).toEqual(["Favourite"]);
@@ -676,7 +678,7 @@ test("the host adds, renames, orders and removes awards in Settings", async ({ b
 
   // The awards are the event's: there after a reload. The last one cannot be removed.
   await host.page.reload();
-  const again = awardsBlock(await openSettings(host.page));
+  const again = awardsBlock(await openAlbum(host.page));
   await expect.poll(awardNames(again)).toEqual(["Crowd favourite", "Best dressed"]);
   await again.getByRole("button", { name: "Remove Best dressed" }).click();
   await savedAfter(host.page, () => host.page.getByRole("alertdialog", { name: "Remove Best dressed?" }).getByRole("button", { name: "Remove it" }).click());
@@ -689,7 +691,7 @@ test("a guest votes once in each award, and an award for videos only shows only 
   test.setTimeout(240_000);
   const host = await createPublished(browser, request, "album-awards-vote", PAST);
   const priya = await photoAndVideo(browser, host.link);
-  const sheet = await openSettings(host.page);
+  const sheet = await openAlbum(host.page);
   const awards = awardsBlock(sheet);
   await renameAward(host.page, awards, "Favourite", "Crowd favourite");
   await savedAfter(host.page, () => awards.getByRole("button", { name: "Best video", exact: true }).click());
@@ -767,7 +769,7 @@ test("an award's scope changed keeps the votes for what it still shows", async (
 
   // For photos only, the award shows the photo alone, and Ana's vote is not hers there.
   await host.page.goto(editor);
-  const awards = awardsBlock(await openSettings(host.page));
+  const awards = awardsBlock(await openAlbum(host.page));
   await savedAfter(host.page, async () => {
     await awards.getByLabel("What Favourite is for").selectOption("photos");
   });
@@ -799,7 +801,7 @@ test("an award's scope changed keeps the votes for what it still shows", async (
 
   // Photos and videos again: the vote is back.
   await host.page.goto(editor);
-  const again = awardsBlock(await openSettings(host.page));
+  const again = awardsBlock(await openAlbum(host.page));
   await expect(again.getByLabel("What Favourite is for")).toHaveValue("photos");
   await savedAfter(host.page, async () => {
     await again.getByLabel("What Favourite is for").selectOption("all");
@@ -815,7 +817,7 @@ test("an award's scope changed keeps the votes for what it still shows", async (
   // Narrowed again, the vote for the video is not Ana's in Favourite: no star of hers is pressed,
   // she votes again, and the new vote is the one counted (review fix, ticket 14).
   await host.page.goto(editor);
-  const third = awardsBlock(await openSettings(host.page));
+  const third = awardsBlock(await openAlbum(host.page));
   await savedAfter(host.page, async () => {
     await third.getByLabel("What Favourite is for").selectOption("photos");
   });
@@ -837,7 +839,7 @@ test("removing an award with votes says how many go, and turning voting off coun
   const host = await createPublished(browser, request, "album-awards-remove", PAST);
   const priya = await guestGoing(browser, host.link, "Priya Nair");
   await addPhotos(priya, [await photo("garden.jpg", "#2f6b3a")], 1);
-  const sheet = await openSettings(host.page);
+  const sheet = await openAlbum(host.page);
   const awards = awardsBlock(sheet);
   await savedAfter(host.page, () => awards.getByRole("button", { name: "Best photo", exact: true }).click());
   await press(host.page, votingBlock(sheet), "Start voting", "open");
@@ -879,13 +881,13 @@ test("Reopen voting is refused once the album is shut again, and says so", async
   const host = await createPublished(browser, request, "album-vote-reopen", PAST);
   const block = await startVoting(host.page);
   await press(host.page, block, "Close voting", "closed");
-  await host.page.keyboard.press("Escape");
+  await toEditor(host.page);
   await setWhen(host.page, { start: AHEAD.start });
 
-  const again = votingBlock(await openSettings(host.page));
+  const again = votingBlock(await openAlbum(host.page));
   await again.getByRole("button", { name: "Reopen voting" }).click();
-  await expect(saveStatus(host.page)).toHaveAttribute("data-status", "failed");
-  await expect(host.page.getByRole("alert").filter({ hasText: "Voting can start once the album opens, at the start of the event." })).toBeVisible();
+  await expect(votingStatus(host.page)).toHaveAttribute("data-status", "failed");
+  await expect(votingStatus(host.page)).toHaveText("Voting can start once the album opens, at the start of the event.");
   await expect(again).toHaveAttribute("data-state", "closed");
   await host.context.close();
 });
@@ -895,14 +897,14 @@ test("Reopen voting is refused once the album is shut again, and says so", async
 const whoMayVote = (block: Locator) => block.getByLabel("Who may vote", { exact: true });
 const TELL_GUESTS = "Tell guests voting is open";
 
-// The host makes an invite on the Invites page, which is open, and reads its link from its row
+// The host makes an invite on Invite people, which is open, and reads its link from their panel
 // (invites.spec.ts).
 async function makeInvite(hostPage: Page, name: string): Promise<string> {
   await hostPage.getByLabel("Name", { exact: true }).fill(name);
   await hostPage.getByRole("button", { name: "Make link" }).click();
   await expect(hostPage.getByRole("status").filter({ hasText: /^Made a link for / })).toHaveText(`Made a link for ${name}.`, { timeout: 15_000 });
-  const row = hostPage.getByRole("listitem").filter({ has: hostPage.getByText(name, { exact: true }) });
-  return (await row.getByText(/^https?:\/\/\S+\/i\/[A-Za-z0-9]{24}$/).textContent())!.trim();
+  const panel = await openPerson(hostPage, name);
+  return (await panel.getByText(/^https?:\/\/\S+\/i\/[A-Za-z0-9]{24}$/).textContent())!.trim();
 }
 
 test("only guests who are going vote when the host says so", async ({ browser, request }) => {
@@ -910,7 +912,7 @@ test("only guests who are going vote when the host says so", async ({ browser, r
   const host = await createPublished(browser, request, "album-vote-going", PAST);
   const priya = await guestGoing(browser, host.link, "Priya Nair");
   await addPhotos(priya, [await photo("garden.jpg", "#2f6b3a")], 1);
-  const block = votingBlock(await openSettings(host.page));
+  const block = votingBlock(await openAlbum(host.page));
   await expect(whoMayVote(block)).toHaveValue("album");
   await expect(whoMayVote(block)).toHaveAccessibleDescription("Hosts can always vote. Votes already given stay counted when you change this.");
   await savedAfter(host.page, async () => {
@@ -946,10 +948,10 @@ test("only guests invited personally vote when the host says so", async ({ brows
   const editor = host.page.url();
   await host.page.goto(host.link);
   await addPhotos(host.page, [await photo("toast.jpg", "#e0b040")], 1);
-  await host.page.goto(`${editor}/invites`);
+  await host.page.goto(`${home(editor)}/invite`);
   const caraLink = await makeInvite(host.page, "Cara Diaz");
   await host.page.goto(editor);
-  const block = votingBlock(await openSettings(host.page));
+  const block = votingBlock(await openAlbum(host.page));
   await savedAfter(host.page, async () => {
     await whoMayVote(block).selectOption("Only guests invited personally");
   });
@@ -1005,7 +1007,7 @@ test("voting closes by itself at the time the host set, in the event's zone, whi
   await closes.fill(wallFromNow(-60 * 60_000, ZONE).wall);
   await closes.press("Enter");
   await expect(block.getByRole("alert")).toHaveText("Choose a time that hasn’t passed.");
-  await expect(saveStatus(host.page)).toHaveAttribute("data-status", "failed");
+  await expect(votingStatus(host.page)).toHaveAttribute("data-status", "failed");
 
   // A time at least a minute ahead (the field takes whole minutes), typed in the event's zone.
   const { wall, at } = wallFromNow(119_000, ZONE);
@@ -1045,7 +1047,7 @@ test("voting closes by itself at the time the host set, in the event's zone, whi
   await expect(head(left).getByRole("alert")).toHaveText("Voting has closed.");
 
   await host.page.reload();
-  const again = votingBlock(await openSettings(host.page));
+  const again = votingBlock(await openAlbum(host.page));
   await expect(again).toHaveAttribute("data-state", "closed");
   await expect(again).toContainText("Voting closed");
   await expect(again.getByRole("button", { name: "Reopen voting" })).toBeVisible();
@@ -1055,7 +1057,7 @@ test("voting closes by itself at the time the host set, in the event's zone, whi
 test("the host tells guests voting is open with a message already written", async ({ browser, request }) => {
   test.slow();
   const host = await createPublished(browser, request, "album-vote-announce", PAST);
-  const sheet = await openSettings(host.page);
+  const sheet = await openAlbum(host.page);
   const block = votingBlock(sheet);
   await savedAfter(host.page, () => awardsBlock(sheet).getByRole("button", { name: "Best photo", exact: true }).click());
   await savedAfter(host.page, async () => {
@@ -1066,7 +1068,7 @@ test("the host tells guests voting is open with a message already written", asyn
   await press(host.page, block, "Start voting", "open");
 
   await block.getByRole("link", { name: TELL_GUESTS }).click();
-  await expect(host.page).toHaveURL(/\/events\/[0-9a-f-]{36}\/announcements\?draft=voting$/);
+  await expect(host.page).toHaveURL(/\/events\/[0-9a-f-]{36}\/updates\?draft=voting$/);
   const message = host.page.getByLabel("Message");
   await expect(message).toHaveValue(/^Voting is open in the album for Ada’s garden party\./);
   const draft = await message.inputValue();
@@ -1078,14 +1080,14 @@ test("the host tells guests voting is open with a message already written", asyn
   for (const other of ["Maybe", "Can’t go", "Waitlist"]) await expect(audience(other)).not.toBeChecked();
 
   // Nothing went by itself; Send posts it, and the form starts again as it always does.
-  await expect(host.page.getByRole("button", { name: /^Delete the announcement from / })).toHaveCount(0);
+  await expect(host.page.getByRole("button", { name: /^Delete the update from / })).toHaveCount(0);
   await host.page.getByRole("button", { name: "Send", exact: true }).click();
   await expect(message).toHaveValue("", { timeout: 15_000 });
   await expect(audience("Maybe")).toBeChecked();
   await expect(host.page.getByRole("listitem").getByText(/^Voting is open in the album for/)).toBeVisible();
   // The address no longer names the draft, so a reload does not write it into the form again
   // (review fix).
-  await expect(host.page).toHaveURL(/\/events\/[0-9a-f-]{36}\/announcements$/);
+  await expect(host.page).toHaveURL(/\/events\/[0-9a-f-]{36}\/updates$/);
   await host.page.reload();
   await expect(message).toHaveValue("");
   await expect(host.page.getByRole("listitem").getByText(/^Voting is open in the album for/)).toBeVisible();
@@ -1093,7 +1095,7 @@ test("the host tells guests voting is open with a message already written", asyn
   // The event page shows it, and the hosts' box above the album offers the same.
   await host.page.goto(host.link);
   await expect(host.page.getByText(/^Voting is open in the album for Ada’s garden party\./)).toBeVisible();
-  await expect(hostsBox(host.page).getByRole("link", { name: TELL_GUESTS })).toHaveAttribute("href", /^\/events\/[0-9a-f-]{36}\/announcements\?draft=voting$/);
+  await expect(hostsBox(host.page).getByRole("link", { name: TELL_GUESTS })).toHaveAttribute("href", /^\/events\/[0-9a-f-]{36}\/updates\?draft=voting$/);
   await host.context.close();
 });
 
@@ -1107,26 +1109,24 @@ test("with the album switched off in Arrange the Voting block says so and tells 
   const priya = await guestGoing(browser, host.link, "Priya Nair");
   await addPhoto(priya);
   await startVoting(host.page);
-  await host.page.keyboard.press("Escape");
-  await expect(host.page.getByRole("dialog", { name: "Settings" })).toBeHidden();
+  await host.page.goto(editor);
   const ana = await guestGoing(browser, host.link, "Ana Ruiz");
   await vote(ana, star(ana, "Photo 1"));
   await expect(star(ana, "Photo 1")).toHaveAttribute("aria-pressed", "true");
 
   await arrange(host.page, (sheet) => sheet.getByRole("switch", { name: "Album" }).click());
-  const block = votingBlock(await openSettings(host.page));
+  const block = votingBlock(await openAlbum(host.page));
   await expect(block).toHaveAttribute("data-state", "open");
   await expect(block).toContainText("The album is switched off in Arrange.");
   await expect(block.getByRole("link", { name: TELL_GUESTS })).toHaveCount(0);
-  await host.page.keyboard.press("Escape");
   // Nor is the draft written if its address is typed: the form starts empty.
-  await host.page.goto(`${editor}/announcements?draft=voting`);
+  await host.page.goto(`${home(editor)}/updates?draft=voting`);
   await expect(host.page.getByLabel("Message")).toBeVisible();
   await expect(host.page.getByLabel("Message")).toHaveValue("");
 
   await host.page.goto(editor);
   await arrange(host.page, (sheet) => sheet.getByRole("switch", { name: "Album" }).click());
-  const again = votingBlock(await openSettings(host.page));
+  const again = votingBlock(await openAlbum(host.page));
   await expect(again).toHaveAttribute("data-state", "open");
   await expect(again).toContainText("Voting is open");
   await expect(again).not.toContainText("The album is switched off in Arrange.");
@@ -1140,12 +1140,12 @@ test("with the album switched off in Arrange the Voting block says so and tells 
 
 // Review fixes (ticket 15): the closing time field keeps a saved time that a partly erased value
 // would have cleared (a date and time with a part erased reads empty), and saves a time typed whole
-// when the sheet closes with the field still focused.
-test("a partly erased closing time keeps the saved one, and a time typed whole is saved when the sheet closes", async ({ browser, request }) => {
+// when the host goes to another page with the field still focused.
+test("a partly erased closing time keeps the saved one, and a time typed whole is saved when the host leaves the field", async ({ browser, request }) => {
   test.slow();
   const host = await createPublished(browser, request, "album-vote-closing-field", { ...AHEAD, timeZone: "UTC" });
   const closesIn = (sheet: Locator) => votingBlock(sheet).getByLabel("Close by itself at", { exact: true });
-  const sheet = await openSettings(host.page);
+  const sheet = await openAlbum(host.page);
   const closes = closesIn(sheet);
   const saved = utcFromNow(2 * 24 * 60 * 60_000);
   await savedAfter(host.page, async () => {
@@ -1161,19 +1161,18 @@ test("a partly erased closing time keeps the saved one, and a time typed whole i
   await whoMayVote(votingBlock(sheet)).focus();
   await expect(closes).toHaveValue(saved);
   await host.page.reload();
-  const again = await openSettings(host.page);
+  const again = await openAlbum(host.page);
   await expect(closesIn(again)).toHaveValue(saved);
 
-  // A time typed whole, and the sheet closed with Escape while the field has the focus.
+  // A time typed whole, and the field left.
   const typed = utcFromNow(3 * 24 * 60 * 60_000);
   await savedAfter(host.page, async () => {
     await closesIn(again).fill(typed);
     await expect(closesIn(again)).toBeFocused();
-    await host.page.keyboard.press("Escape");
-    await expect(again).toBeHidden();
+    await whoMayVote(votingBlock(again)).focus();
   });
   await host.page.reload();
-  await expect(closesIn(await openSettings(host.page))).toHaveValue(typed);
+  await expect(closesIn(await openAlbum(host.page))).toHaveValue(typed);
   await host.context.close();
 });
 
@@ -1398,8 +1397,8 @@ test("Reopen voting from a sheet opened before a tie-break began does nothing un
   await albumTab.reload();
   await hostsPress(albumTab, "Start a tie-break", "Tie-break · Favourite");
   await block.getByRole("button", { name: "Reopen voting" }).click();
-  await expect(saveStatus(host.page)).toHaveAttribute("data-status", "failed");
-  await expect(host.page.getByRole("alert").filter({ hasText: "Since this page opened, a tie-break has started. Press Reopen voting again to see what it deletes." })).toBeVisible();
+  await expect(votingStatus(host.page)).toHaveAttribute("data-status", "failed");
+  await expect(votingStatus(host.page)).toHaveText("Since this page opened, a tie-break has started. Press Reopen voting again to see what it deletes.");
   await expect(block).toHaveAttribute("data-state", "closed");
   await albumTab.reload();
   await expect(head(albumTab)).toContainText("Tie-break · Favourite");
@@ -1463,7 +1462,7 @@ test("during a tie-break in the only award, Whole album holds the rest, where ho
   test.setTimeout(300_000);
   const host = await createPublished(browser, request, "album-whole", PAST);
   const editor = host.page.url();
-  await editSettings(host.page, (sheet) => sheet.getByRole("group", { name: "Album", exact: true }).getByLabel("Approve photos before they’re shown").check());
+  await editAlbum(host.page, (sheet) => sheet.getByLabel("Approve photos before they’re shown").check());
   const priya = await guestGoing(browser, host.link, "Priya Nair");
   await addPhotos(priya, [await photo("garden.jpg", "#2f6b3a"), await photo("cake.jpg", "#c0506a"), await photo("lake.jpg", "#3a6bd0")], 3);
   const [first] = await order(priya);
@@ -1550,8 +1549,8 @@ test("removing a guest removes their votes, and replying again they vote afresh"
   await expect(count(host.page, "Photo 1")).toHaveAccessibleName("1 vote");
 
   // The host removes Ana from the guest list: her vote goes with her reply.
-  await host.page.goto(`${editor}/guests`);
-  await host.page.getByRole("listitem").filter({ hasText: "Ana Ruiz" }).getByRole("button", { name: "Edit" }).click();
+  await host.page.goto(editor);
+  await openPerson(host.page, "Ana Ruiz");
   await host.page.getByRole("button", { name: "Remove", exact: true }).click();
   await host.page.getByRole("button", { name: "Remove guest" }).click();
   await expect(host.page.getByRole("listitem").filter({ hasText: "Ana Ruiz" })).toHaveCount(0);
@@ -1622,7 +1621,7 @@ test("once voting closes, a Winners strip heads the album with each award's top 
   const priya = await guestGoing(browser, host.link, "Priya Nair");
   await addPhotos(priya, [await photo("garden.jpg", "#2f6b3a"), await photo("cake.jpg", "#c0506a")], 2);
   const [first, second] = await order(priya);
-  const sheet = await openSettings(host.page);
+  const sheet = await openAlbum(host.page);
   await savedAfter(host.page, () => awardsBlock(sheet).getByRole("button", { name: "Best video", exact: true }).click());
   await press(host.page, votingBlock(sheet), "Start voting", "open");
 
@@ -1654,7 +1653,7 @@ test("once voting closes, a Winners strip heads the album with each award's top 
 
   // Under Never shown to guests, the strip names nobody, and the page carries no name.
   await host.page.goto(editor);
-  const names = votingBlock(await openSettings(host.page)).getByRole("group", { name: "Who added each item" });
+  const names = votingBlock(await openAlbum(host.page)).getByRole("group", { name: "Who added each item" });
   await savedAfter(host.page, () => names.getByLabel("Never shown to guests").check());
   await ana.goto(host.link);
   await expect(strip(ana).getByRole("img", { name: "1st: Photo 1", exact: true })).toHaveAttribute("src", first);
@@ -1682,7 +1681,7 @@ test("the host sends the winners with a message already written", async ({ brows
   await hostsPress(host.page, "Close voting", "Voting closed");
 
   await hostsBox(host.page).getByRole("link", { name: SEND_WINNERS }).click();
-  await expect(host.page).toHaveURL(/\/events\/[0-9a-f-]{36}\/announcements\?draft=winners$/);
+  await expect(host.page).toHaveURL(/\/events\/[0-9a-f-]{36}\/updates\?draft=winners$/);
   const message = host.page.getByLabel("Message");
   await expect(message).toHaveValue(/^The votes are in for Ada’s garden party\./);
   const draft = await message.inputValue();
@@ -1692,19 +1691,19 @@ test("the host sends the winners with a message already written", async ({ brows
   const audience = (name: string) => host.page.getByRole("checkbox", { name, exact: true });
   await expect(audience("Going")).toBeChecked();
   await expect(audience("Maybe")).toBeChecked();
-  await expectNoSeriousViolations(host.page, "the Announcements page with the winners draft");
+  await expectNoSeriousViolations(host.page, "the Updates page with the winners draft");
 
   // Nothing went by itself; Send posts it.
-  await expect(host.page.getByRole("button", { name: /^Delete the announcement from / })).toHaveCount(0);
+  await expect(host.page.getByRole("button", { name: /^Delete the update from / })).toHaveCount(0);
   await host.page.getByRole("button", { name: "Send", exact: true }).click();
   await expect(message).toHaveValue("", { timeout: 15_000 });
   await expect(host.page.getByRole("listitem").getByText(/^The votes are in for/)).toBeVisible();
 
   // Under Never shown to guests the draft names nobody, though the host sees every name.
   await host.page.goto(editor);
-  const names = votingBlock(await openSettings(host.page)).getByRole("group", { name: "Who added each item" });
+  const names = votingBlock(await openAlbum(host.page)).getByRole("group", { name: "Who added each item" });
   await savedAfter(host.page, () => names.getByLabel("Never shown to guests").check());
-  await host.page.goto(`${editor}/announcements?draft=winners`);
+  await host.page.goto(`${home(editor)}/updates?draft=winners`);
   await expect(message).toHaveValue(/Favourite: a photo, 2 votes\./);
   await Promise.all([host.context.close(), priya.context().close(), ana.context().close()]);
 });

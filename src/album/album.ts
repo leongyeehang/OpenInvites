@@ -13,7 +13,7 @@ import { withoutUnseen } from "./exif";
 export const MAX_PHOTOS_AT_ONCE = 10;
 
 // What an album holds (M7 ticket 09): its photos and videos, failed ones aside, and what they take
-// as uploaded; said in the Settings sheet, the reminders and the confirmation before emptying.
+// as uploaded; said on the Album page, in the reminders and in the confirmation before emptying.
 export type AlbumTotals = { photos: number; videos: number; bytes: number };
 export const NO_ITEMS: AlbumTotals = { photos: 0, videos: 0, bytes: 0 };
 

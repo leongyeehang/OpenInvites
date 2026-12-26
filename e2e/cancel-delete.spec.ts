@@ -1,11 +1,11 @@
 import { expect, test, type Page } from "./test";
-import { createPublished, openMore, setSchedule } from "./events";
+import { home, createPublished, openMore, setSchedule } from "./events";
 import { PASSWORD } from "./hosts";
 import { openMyReply } from "./reply";
 
-// On the event's share page: the custom link set and shown.
+// In the event's Settings: the custom link set and shown.
 async function setCustomLink(hostPage: Page, custom: string) {
-  await hostPage.goto(`${hostPage.url()}/share`);
+  await hostPage.goto(`${home(hostPage.url())}/settings`);
   await hostPage.getByRole("textbox", { name: "Custom link" }).fill(custom);
   await hostPage.getByRole("button", { name: "Save", exact: true }).click();
   await expect(hostPage.getByText(new RegExp(`/e/${custom}$`))).toBeVisible({ timeout: 15_000 });
@@ -48,7 +48,7 @@ test("a cancelled event keeps its page, with the news, no way to reply and no sc
   await expect(page.getByText("This invitation is not taking RSVPs.")).toBeVisible();
 
   // The host keeps the guest list they already have.
-  await host.page.goto(`${host.page.url()}/guests`);
+  await host.page.goto(`${home(host.page.url())}/people`);
   await expect(host.page.getByText("Priya Nair")).toBeVisible();
 
   await host.context.close();
@@ -95,7 +95,7 @@ test("a host is told what deleting an event costs, and then its links say the ev
     await expect(page.getByText("This event has been deleted.")).toBeVisible();
   }
   const other = await createPublished(browser, request, "delete-event-other", { title: "Grace’s picnic", start: "2027-04-10T12:00" });
-  await other.page.goto(`${other.page.url()}/share`);
+  await other.page.goto(`${home(other.page.url())}/settings`);
   await other.page.getByRole("textbox", { name: "Custom link" }).fill(custom);
   await other.page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(other.page.getByText("That link is taken.")).toBeVisible({ timeout: 15_000 });

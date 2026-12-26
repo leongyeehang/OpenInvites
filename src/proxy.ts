@@ -99,10 +99,10 @@ async function notFoundHere(pathname: string, headers: Headers): Promise<boolean
   // says so on its page.
   const coHostLink = pathname.match(/^\/co-host\/([^/]+)$/);
   if (coHostLink) return !(await findCoHostLink(decoded(coHostLink[1])));
-  // An event the signed-in host neither owns nor co-hosts, or none ((host)/events/[id], share,
-  // guests, invites, announcements, hosts, (wall)/events/[id]/wall), which /events/new/share and the rest are too: only
+  // An event the signed-in host neither owns nor co-hosts, or none ((host)/events/[id] and
+  // its pages, (editor)/events/[id]/edit, (wall)/events/[id]/wall), which /events/new/share and the rest are too: only
   // /events/new is a page of its own. A visitor who is not signed in is sent to sign in by the page.
-  const hostEvent = pathname.match(/^\/events\/([^/]+)(?:\/share|\/guests|\/invites|\/announcements|\/hosts|\/wall)?$/);
+  const hostEvent = pathname.match(/^\/events\/([^/]+)(?:\/(?:edit|people|updates|album|settings|invite|publish|hosts|wall))?$/);
   if (hostEvent && pathname !== "/events/new") {
     const session = await getAuth().api.getSession({ headers });
     return session !== null && !(await findHostEvent(session.user.id, decoded(hostEvent[1])));

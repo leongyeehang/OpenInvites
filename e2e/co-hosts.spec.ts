@@ -1,5 +1,5 @@
 import { expect, expectNotFoundAsSent, test, type APIRequestContext, type Browser, type Page } from "./test";
-import { createPublished, openMore, typeTitle } from "./events";
+import { openSettings, home, createPublished, openMore, typeTitle } from "./events";
 import { latestMailTo, newHost, PASSWORD, signOut, signUp, signUpVerified, verifyEmail } from "./hosts";
 
 // A host shares an event's management through a co-host link (spec, "Co-hosts"): whoever accepts it
@@ -8,11 +8,11 @@ import { latestMailTo, newHost, PASSWORD, signOut, signUp, signUpVerified, verif
 const EVENT = { title: "Ada’s birthday", start: "2027-03-06T19:00" };
 const LINK = /^https?:\/\/\S+\/co-host\/[A-Za-z0-9_-]{32}$/;
 
-// From the editor's More: the owner opens the event's hosts page and makes a co-host link, which
-// is shown this once.
+// From the event's Settings: the owner opens the hosts page and makes a co-host link, which is shown
+// this once.
 async function makeCoHostLink(ownerPage: Page): Promise<string> {
-  await openMore(ownerPage);
-  await ownerPage.getByRole("link", { name: "Hosts", exact: true }).click();
+  await ownerPage.goto(`${home(ownerPage)}/settings`);
+  await ownerPage.getByRole("link", { name: "Manage hosts" }).click();
   await expect(ownerPage.getByRole("heading", { name: "Hosts", level: 1 })).toBeVisible();
   await ownerPage.getByRole("button", { name: "Make a co-host link" }).click();
   await expect(
@@ -48,17 +48,20 @@ test("a host accepts a co-host link, sees the event on their dashboard, edits it
   await expect(owner.page.getByText(/^Made .+ · Expires .+$/)).toHaveCount(1);
 
   const coHost = await acceptAsNewHost(browser, request, link);
-  expect(coHost.page.url()).toBe(manage);
+  expect(coHost.page.url()).toBe(home(manage));
+  await expect(coHost.page.locator('[data-slot="event-band"]').getByText("Co-host", { exact: true })).toBeVisible();
+  await coHost.page.getByRole("link", { name: "Edit invitation" }).click();
+  await expect(coHost.page).toHaveURL(manage);
   await expect(coHost.page.getByRole("textbox", { name: "Event title" })).toHaveText(EVENT.title);
   await expect(coHost.page.getByRole("banner").getByText("Co-host", { exact: true })).toBeVisible();
 
   await coHost.page.goto("/dashboard");
-  // The co-hosted event is the co-host's Next up, and its Guests button opens its guest list.
+  // The co-hosted event is the co-host's Next up, and its People button opens its People page.
   const upcoming = coHost.page.getByRole("region", { name: "Next up", exact: true });
   await expect(upcoming.getByText(EVENT.title)).toBeVisible();
   await expect(upcoming.getByText("Co-host", { exact: true })).toBeVisible();
-  await upcoming.getByRole("link", { name: "Guests" }).click();
-  await expect(coHost.page).toHaveURL(`${manage}/guests`);
+  await upcoming.getByRole("link", { name: "People" }).click();
+  await expect(coHost.page).toHaveURL(`${home(manage)}/people`);
 
   // The link has been used: the owner sees the co-host among the hosts and no link waiting.
   await owner.page.reload();
@@ -86,7 +89,7 @@ test("a host accepts a co-host link, sees the event on their dashboard, edits it
 
   // Opening the link again, the co-host is simply taken to the event.
   await coHost.page.goto(link);
-  await expect(coHost.page).toHaveURL(manage);
+  await expect(coHost.page).toHaveURL(home(manage));
   await coHost.context.close();
   await owner.context.close();
 });
@@ -98,9 +101,13 @@ test("a co-host has no Delete, and a direct post of the delete action is refused
   const link = await makeCoHostLink(owner.page);
   const coHost = await acceptAsNewHost(browser, request, link);
 
+  // Neither in the editor's More nor in Settings, which offers the way to leave instead.
+  await coHost.page.goto(manage);
   await openMore(coHost.page);
   await expect(coHost.page.getByRole("button", { name: "Delete event" })).toHaveCount(0);
-  await expect(coHost.page.getByRole("link", { name: "Hosts", exact: true })).toHaveCount(0);
+  await openSettings(coHost.page);
+  await expect(coHost.page.getByRole("button", { name: "Delete event" })).toHaveCount(0);
+  await expect(coHost.page.getByRole("link", { name: "Manage hosts" })).toHaveCount(0);
   await expect(coHost.page.getByRole("link", { name: "Leave this event" })).toBeVisible();
 
   // The owner's own delete, caught on its way to the server and stopped there, is sent again from
@@ -146,7 +153,7 @@ test("a co-host leaves the event, and it is gone from their dashboard", async ({
   const manage = owner.page.url();
   const coHost = await acceptAsNewHost(browser, request, await makeCoHostLink(owner.page));
 
-  await openMore(coHost.page);
+  await openSettings(coHost.page);
   await coHost.page.getByRole("link", { name: "Leave this event" }).click();
   await expect(coHost.page.getByRole("heading", { name: "Hosts", level: 1 })).toBeVisible();
   await expect(coHost.page.getByRole("button", { name: "Make a co-host link" })).toHaveCount(0);
@@ -229,8 +236,8 @@ test("a co-host link opened signed out goes through sign-in and back", async ({ 
   await expect(page).toHaveURL(link, { timeout: 15_000 });
   await page.getByRole("button", { name: "Accept" }).click();
   await expect(page).toHaveURL(/\/events\/[0-9a-f-]{36}$/, { timeout: 15_000 });
-  // The editor marks the event as theirs to co-host.
-  await expect(page.getByRole("banner").getByText("Co-host", { exact: true })).toBeVisible();
+  // The event's pages mark it as theirs to co-host.
+  await expect(page.locator('[data-slot="event-band"]').getByText("Co-host", { exact: true })).toBeVisible();
   await owner.context.close();
 });
 
@@ -253,7 +260,7 @@ test("a host who has not verified their email is asked to before accepting", asy
   await page.goto(link);
   await page.getByRole("button", { name: "Accept" }).click();
   await expect(page).toHaveURL(/\/events\/[0-9a-f-]{36}$/, { timeout: 15_000 });
-  // The editor marks the event as theirs to co-host.
-  await expect(page.getByRole("banner").getByText("Co-host", { exact: true })).toBeVisible();
+  // The event's pages mark it as theirs to co-host.
+  await expect(page.locator('[data-slot="event-band"]').getByText("Co-host", { exact: true })).toBeVisible();
   await owner.context.close();
 });

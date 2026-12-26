@@ -24,7 +24,8 @@ export const SITE_POSTERS = {
 // second after the rest stopped changing would still be missed. A page with no client control
 // settles as fast as any. Everything having stopped moving, none is read on its way to a surface.
 export async function expectSiteLook(page: Page, copy: string) {
-  await expect(page.locator(".site-page")).toHaveCount(1);
+  // The band of an event's own page is a scope inside the page's, over the poster (workspace/frame.tsx).
+  await expect(page.locator(".site-page:not(.site-page .site-page)")).toHaveCount(1);
   const backdrop = page.locator('[data-slot="backdrop"]');
   await expect(backdrop).toHaveCount(1);
   await expect(backdrop.locator(`[style*="${copy}"]`)).toHaveCount(1);
@@ -52,12 +53,13 @@ export async function expectSiteLook(page: Page, copy: string) {
 // Every control on a site page a person can reach and see, by its tag and words; with `bare`, only
 // those that sit on none of the surfaces legibility.ts solves its focus ring against
 // (SITE_SURFACES): a veil, a panel of glass, a card, an alert or the header's bar, known by their
-// `data-slot`. The footer is none of them: its links and languages sit on pills of the veil, which
+// `data-slot`. Below the band of an event's own page nothing is bare: its ground is a solid colour,
+// which workspace.ts solves the ring against as it does the panels. The footer is none of them: its links and languages sit on pills of the veil, which
 // carry the veil's slot (page-footer.tsx), and the footer round them is bare. A ring is drawn
 // outside its control, so one on the bare backdrop is ringed on a picture nothing proves it on (the
 // part review's finding 1, Site settings' Reports).
 function CONTROLS(bare: boolean) {
-  const SURFACES = ["veil", "glass", "card", "alert", "host-header"].map((slot) => `[data-slot="${slot}"]`).join(", ");
+  const SURFACES = ["veil", "glass", "card", "alert", "host-header"].map((slot) => `[data-slot="${slot}"]`).join(", ") + ', .workspace > :not([data-slot="event-band"])';
   return [...document.querySelectorAll(".site-page :is(a[href], button, input, select, textarea, [tabindex])")]
     .filter((control) => control.getAttribute("tabindex") !== "-1" && !control.matches(":disabled, [type=hidden]"))
     .filter((control) => control.checkVisibility({ visibilityProperty: true }) && control.getClientRects().length > 0)

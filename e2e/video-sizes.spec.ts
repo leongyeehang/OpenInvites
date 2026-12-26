@@ -1,5 +1,5 @@
 import { expectNoSeriousViolations } from "./axe";
-import { createDraft, editSettings, publishInEditor, toEditor } from "./events";
+import { createDraft, editAlbum, publishInEditor, toEditor } from "./events";
 import { dismissOperatorWelcome, newHost, signUp, verifyEmail } from "./hosts";
 import { probeServed, recreate, setupLink } from "./instances";
 import { closeReply } from "./reply";
@@ -58,7 +58,7 @@ async function servedWithin(request: APIRequestContext, url: string, ms: number)
 }
 
 // The event's Video sizes, in the host's Settings sheet.
-const videoSize = (sheet: Locator, size: "1080p" | "720p") => sheet.getByRole("group", { name: "Album", exact: true }).getByRole("group", { name: "Video sizes" }).getByLabel(size, { exact: true });
+const videoSize = (sheet: Locator, size: "1080p" | "720p") => sheet.getByRole("group", { name: "Video sizes" }).getByLabel(size, { exact: true });
 
 test("with the 4K switch on, a 4K HEVC clip gets a 4K copy that plays everywhere once it is ready", async ({ browser, request }) => {
   // The worker takes the clip at its next minute, then makes its sizes one at a time. The waits
@@ -96,7 +96,7 @@ test("with the 4K switch on, a 4K HEVC clip gets a 4K copy that plays everywhere
 test("Make missing sizes gives a video the size its event now asks for, and it stays in the album meanwhile", async ({ browser }) => {
   test.setTimeout(480_000);
   const link = await createDraft(operator, { ...PAST, title: "Ada’s picnic" });
-  await editSettings(operator, (sheet) => videoSize(sheet, "720p").uncheck());
+  await editAlbum(operator, (sheet) => videoSize(sheet, "720p").uncheck());
   await publishInEditor(operator);
 
   const mei = await guestGoing(browser, link, "Mei Tan");
@@ -110,7 +110,7 @@ test("Make missing sizes gives a video the size its event now asks for, and it s
   // The host asks for 720p again: only what is processed afterwards would get it, until the
   // operator makes the missing sizes.
   await toEditor(operator);
-  await editSettings(operator, (sheet) => videoSize(sheet, "720p").check());
+  await editAlbum(operator, (sheet) => videoSize(sheet, "720p").check());
   await operator.goto("/instance");
   const card = operator.locator("#storage");
   await expect(card.getByText("1 video lacks a size its event asks for.")).toBeVisible();

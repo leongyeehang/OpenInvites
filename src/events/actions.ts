@@ -19,6 +19,8 @@ import { duplicateInput } from "./duplicate";
 import { eventsOwnedAtLimit } from "./limit";
 import { cancelEvent, createEvent, CUSTOM_SLUG_TAKEN, deleteEvent, findHostEvent, resetEventLink, setCustomSlug } from "./repository";
 import { eventPaths, isCustomSlug, normaliseCustomSlug } from "./slug";
+import { eventPage } from "@/workspace/paths";
+import { redrawEvent } from "@/workspace/redraw";
 
 export async function cancelEventAction(id: string): Promise<void> {
   const host = await requireHost();
@@ -28,8 +30,8 @@ export async function cancelEventAction(id: string): Promise<void> {
     after(kickMailWorker);
     await tellWebhooks(id, "event.cancelled");
   }
-  revalidatePath(`/events/${id}`);
-  redirect(`/events/${id}`);
+  redrawEvent(id);
+  redirect(eventPage(id));
 }
 
 export async function deleteEventAction(id: string): Promise<void> {
@@ -43,12 +45,11 @@ export async function resetLinkAction(id: string): Promise<void> {
   const host = await requireHost();
   const event = await findHostEvent(host.id, id);
   const reset = event && can(event.role, "resetLink") ? await resetEventLink(host.id, id) : undefined;
-  // The manage page shows the link too, so it must not keep showing the retired one; the pages
+  // The hosts' pages show the link too, so it must not keep showing the retired one; the pages
   // the event answered at before are now the retired page.
   if (event && reset) for (const path of [...eventPaths(event), ...eventPaths(reset)]) revalidatePath(path);
-  revalidatePath(`/events/${id}`);
-  revalidatePath(`/events/${id}/share`);
-  redirect(`/events/${id}/share`);
+  redrawEvent(id);
+  redirect(eventPage(id, "settings"));
 }
 
 // Gives the event a custom link, or takes it away when the field is empty. A refusal says why,
@@ -73,16 +74,15 @@ export async function setCustomLinkAction(id: string, _: CustomLinkState, formDa
   return { success: custom === "" ? t("removed") : t("saved") };
 }
 
-// The link is on the manage page, the share page and the event page itself, under both the old and
+// The link is on the hosts' pages and the event page itself, under both the old and
 // the new custom link.
 function refreshLinkPages(before: { id: string; slug: string; customSlug: string | null }, after: { slug: string; customSlug: string | null }) {
   for (const path of [...eventPaths(before), ...eventPaths(after)]) revalidatePath(path);
-  revalidatePath(`/events/${before.id}`);
-  revalidatePath(`/events/${before.id}/share`);
+  redrawEvent(before.id);
 }
 
 // A new draft with the same details, look, questions, settings and picture, and the album vote's
-// awards (M8 ticket 10) and bring list, owned by the host who asks, who is taken to its manage page, which names
+// awards (M8 ticket 10) and bring list, owned by the host who asks, who is taken to its editor, which names
 // the event it came from. A host at the operator's limit is told so instead.
 export async function duplicateEventAction(id: string): Promise<FormState> {
   const host = await requireHost();

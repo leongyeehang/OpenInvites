@@ -620,6 +620,18 @@ describe("switchesAfter", () => {
     expect(switchesAfter(SWITCHES, { type: "audience", visibility: "always" })).toEqual({ ...SWITCHES, guestListVisibility: "always" });
   });
 
+  // The Settings page has all three in one choice, off included (event workspace spec, "Settings").
+  it("sets who sees the guest list in one step, but only from what the event still has", () => {
+    const hide: ArrangementChange = { type: "guestList", from: "always", to: "hidden" };
+    const shown = { ...SWITCHES, guestListVisibility: "always" as const };
+    expect(refusedBySwitches(shown, hide)).toBeUndefined();
+    expect(switchesAfter(shown, hide)).toEqual({ ...SWITCHES, guestListVisibility: "hidden" });
+    // A page left open from before another host hid the list must not show names again.
+    expect(refusedBySwitches({ ...SWITCHES, guestListVisibility: "hidden" }, { type: "guestList", from: "afterReply", to: "always" })).toBe("changedMeanwhile");
+    expect(parseArrangementChange({ type: "guestList", from: "hidden", to: "always" }, () => "")).toEqual({ ok: true, change: { type: "guestList", from: "hidden", to: "always" } });
+    expect(parseArrangementChange({ type: "guestList", from: "hidden", to: "everybody" }, () => "")).toEqual({ ok: false, error: "unreadable" });
+  });
+
   it("leaves the switches as they were for any other change", () => {
     for (const other of [toggle("schedule", false), { type: "move", key: "album", past: "comments" }, { type: "remove", key: "note:aaaaaaaa" }] as ArrangementChange[]) {
       expect(switchesAfter(SWITCHES, other)).toEqual(SWITCHES);

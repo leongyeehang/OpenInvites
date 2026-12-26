@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { keptSettings, parseDrawnGroups, parseEventForm, type SettingsFields } from "./form";
+import { parseEventForm, partChanges, SETTINGS_PARTS, type EventSettings, type SettingsFields, type SettingsPart } from "./form";
 
 const valid = {
   title: "Ada’s birthday",
@@ -196,118 +196,74 @@ describe("parseEventForm with times that do not exist", () => {
   });
 });
 
-// M8 ticket 01: a group the operator's switches leave out of the Settings sheet is posted empty,
-// and saving keeps what the event had for it.
-describe("keptSettings", () => {
-  // What the sheet posts with the album's group left out: its boxes unticked, its fields empty.
-  const posted: SettingsFields = {
-    plusOnesAllowed: "1",
-    requirePlusOneNames: false,
-    capacity: "40",
+// Settings are saved one part at a time (event workspace spec, "Saving").
+describe("partChanges", () => {
+  const stored: EventSettings = {
+    plusOnesAllowed: 2,
+    requirePlusOneNames: true,
+    capacity: 40,
     approvalRequired: true,
-    emailField: "optional",
-    phoneField: "none",
+    emailField: "required",
+    phoneField: "optional",
     verifyEmail: true,
     notifyOnRsvp: true,
     remindersEnabled: true,
-  followUpEnabled: true,
+    followUpEnabled: true,
     notifyOnComment: true,
     inviteOnly: true,
-    albumVisibility: "",
-    albumApprovalRequired: false,
-    notifyOnPhoto: false,
-    albumVideosAllowed: false,
-    albumMaxVideoMinutes: "",
-    albumMaxVideoMb: "",
-    albumCopySizes: [],
-    albumKeepTakenAt: false,
-    albumKeepCamera: false,
-    albumOrder: "",
-  };
-  const stored = {
-    albumVisibility: "hosts" as const,
+    albumVisibility: "hosts",
     albumApprovalRequired: true,
     notifyOnPhoto: true,
     albumVideosAllowed: true,
     albumMaxVideoMinutes: 5,
     albumMaxVideoMb: null,
-    albumCopySizes: ["720p" as const],
+    albumCopySizes: ["720p"],
     albumKeepTakenAt: true,
     albumKeepCamera: true,
-    albumOrder: "taken" as const,
+    albumOrder: "taken",
+  };
+  // What a form posts whose boxes are all unticked and whose fields are as they are here.
+  const posted: SettingsFields = {
+    ...{ plusOnesAllowed: "0", requirePlusOneNames: false, capacity: "", approvalRequired: false, emailField: "none", phoneField: "none", verifyEmail: false },
+    ...{ notifyOnRsvp: false, remindersEnabled: false, followUpEnabled: false, notifyOnComment: false, inviteOnly: false },
+    ...{ albumVisibility: "going", albumApprovalRequired: false, notifyOnPhoto: false, albumVideosAllowed: false, albumMaxVideoMinutes: "", albumMaxVideoMb: "9" },
+    ...{ albumCopySizes: [], albumKeepTakenAt: false, albumKeepCamera: false, albumOrder: "added" },
+  };
+  const BOTH = { album: true, videos: true };
+  const changes = (part: SettingsPart, drawn: readonly string[] = SETTINGS_PARTS[part], on = BOTH, fields = posted) => {
+    const parsed = partChanges(part, fields, drawn, stored, on);
+    if (!parsed.ok) throw new Error(parsed.error);
+    return parsed.changes;
   };
 
-  // A sheet drawn while the site had both groups on. The cases with a switch off post it so, as a
-  // sheet opened before the operator switched it off would, so that the site's switch as the save
-  // arrives is what keeps the fields (the last review, minor 4).
-  const BOTH = { album: true, videos: true };
-
-  it("keeps every album field as stored while the album is off, numbers as their digits and none as empty", () => {
-    expect(keptSettings(posted, stored, { album: false, videos: true }, BOTH)).toEqual({
-      ...posted,
-      albumVisibility: "hosts",
-      albumApprovalRequired: true,
-      notifyOnPhoto: true,
-      albumVideosAllowed: true,
-      albumMaxVideoMinutes: "5",
-      albumMaxVideoMb: "",
-      albumCopySizes: ["720p"],
-      albumKeepTakenAt: true,
-      albumKeepCamera: true,
-      albumOrder: "taken",
-    });
+  it("changes every field of its own part and none of another's", () => {
+    for (const part of Object.keys(SETTINGS_PARTS) as SettingsPart[]) expect(Object.keys(changes(part)).sort()).toEqual([...SETTINGS_PARTS[part]].sort());
+    expect(changes("who")).toEqual({ inviteOnly: false, capacity: null, plusOnesAllowed: 0, requirePlusOneNames: false, approvalRequired: false });
   });
 
-  it("keeps the video fields as stored while videos are off, and takes the rest of the album's as posted", () => {
-    const shown = { ...posted, albumVisibility: "going", albumApprovalRequired: false, notifyOnPhoto: true };
-    expect(keptSettings(shown, stored, { album: true, videos: false }, BOTH)).toEqual({
-      ...shown,
-      albumVideosAllowed: true,
-      albumMaxVideoMinutes: "5",
-      albumMaxVideoMb: "",
-      albumCopySizes: ["720p"],
-    });
+  it("has every setting in one part and one alone", () => {
+    expect(Object.values(SETTINGS_PARTS).flat().sort()).toEqual(Object.keys(stored).sort());
   });
 
-  it("takes everything as posted while both are on", () => {
-    expect(keptSettings(posted, stored, BOTH, BOTH)).toEqual(posted);
+  it("ignores a field of another part, posted by hand", () => {
+    expect(changes("ask", ["emailField", "inviteOnly", "capacity"])).toEqual({ emailField: "none" });
   });
 
-  // The whole-branch review, finding 3: a sheet drawn while the operator had a group off, used after
-  // it is back on, posts none of its fields; they keep what the event has, whatever the switches say.
-  it("keeps the video fields as stored when the sheet did not draw them, though videos are on for the site", () => {
-    const shown = { ...posted, albumVisibility: "going", albumApprovalRequired: false, notifyOnPhoto: true };
-    expect(keptSettings(shown, stored, BOTH, { album: true, videos: false })).toEqual({
-      ...shown,
-      albumVideosAllowed: true,
-      albumMaxVideoMinutes: "5",
-      albumMaxVideoMb: "",
-      albumCopySizes: ["720p"],
-    });
+  it("keeps a control the form did not draw", () => {
+    expect(changes("who", ["inviteOnly", "capacity", "plusOnesAllowed", "approvalRequired"])).not.toHaveProperty("requirePlusOneNames");
+    expect(changes("album", ["albumVisibility"])).toEqual({ albumVisibility: "going" });
   });
 
-  it("keeps every album field as stored when the sheet did not draw the album, though it is on for the site", () => {
-    expect(keptSettings(posted, stored, BOTH, { album: false, videos: false })).toEqual({
-      ...posted,
-      albumVisibility: "hosts",
-      albumApprovalRequired: true,
-      notifyOnPhoto: true,
-      albumVideosAllowed: true,
-      albumMaxVideoMinutes: "5",
-      albumMaxVideoMb: "",
-      albumCopySizes: ["720p"],
-      albumKeepTakenAt: true,
-      albumKeepCamera: true,
-      albumOrder: "taken",
-    });
+  it("keeps the album's settings while the Album is off for the site, and the videos' while Videos are, though they were drawn", () => {
+    expect(changes("album", undefined, { album: false, videos: true })).toEqual({});
+    expect(changes("emails", undefined, { album: false, videos: true })).toEqual({ remindersEnabled: false, notifyOnRsvp: false, notifyOnComment: false });
+    const noVideos = changes("album", undefined, { album: true, videos: false });
+    expect(noVideos).toMatchObject({ albumApprovalRequired: false, albumOrder: "added" });
+    expect(noVideos).not.toHaveProperty("albumVideosAllowed");
   });
-});
 
-describe("parseDrawnGroups", () => {
-  it("reads the groups the sheet names, and none from a post that names none", () => {
-    expect(parseDrawnGroups("album videos")).toEqual({ album: true, videos: true });
-    expect(parseDrawnGroups("album")).toEqual({ album: true, videos: false });
-    expect(parseDrawnGroups("")).toEqual({ album: false, videos: false });
-    expect(parseDrawnGroups("albums video")).toEqual({ album: false, videos: false });
+  it("refuses what the part itself has wrong", () => {
+    expect(partChanges("who", { ...posted, capacity: "lots" }, SETTINGS_PARTS.who, stored, BOTH)).toEqual({ ok: false, error: "capacityInvalid" });
+    expect(partChanges("emails", { ...posted, capacity: "lots" }, SETTINGS_PARTS.emails, stored, BOTH)).toMatchObject({ ok: true });
   });
 });

@@ -235,8 +235,8 @@ export async function changeEventArrangement(
   });
 }
 
-// Personal letters on or off (M6 spec, "Personal letters"), from the Invites page alone: the
-// Settings sheet posts every setting on each save, and would turn them back. The caller has found
+// Personal letters on or off (M6 spec, "Personal letters"), from Invite people alone: no
+// part of Settings holds it, so none turns it back. The caller has found
 // the event as one of its hosts. Letters already written are kept either way.
 export async function setLettersEnabled(eventId: string, on: boolean): Promise<void> {
   await getDb().update(event).set({ lettersEnabled: on, updatedAt: new Date() }).where(eq(event.id, eventId));

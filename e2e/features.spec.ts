@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import sharp from "sharp";
 import { expectNoSeriousViolations } from "./axe";
-import { createDraft, editSettings, openArrange, openSettings, publishInEditor, savedAfter, toEditor } from "./events";
+import { home, openAlbum, editAlbum, createDraft, editSettings, openArrange, openSettings, publishInEditor, savedAfter, toEditor } from "./events";
 import { dismissOperatorWelcome, newHost, signUp, verifyEmail } from "./hosts";
 import { recreate, setupLink } from "./instances";
 import { closeReply } from "./reply";
@@ -32,7 +32,14 @@ let operator: Page;
 let videoEvent: string;
 
 const album = (page: Page) => page.locator('[data-slot="album"]');
-const albumGroup = (sheet: Locator) => sheet.getByRole("group", { name: "Album", exact: true });
+
+// The event's Album tab, and its page, which is nowhere while the operator has the Album off.
+const albumTab = (page: Page) => page.getByRole("navigation", { name: "This event" }).getByRole("link", { name: "Album" });
+async function expectNoAlbumPage(page: Page) {
+  await openSettings(page);
+  await expect(albumTab(page)).toHaveCount(0);
+  expect((await page.goto(`${home(page)}/album`))!.status()).toBe(404);
+}
 
 async function photo(name: string, colour: string) {
   return { name, mimeType: "image/jpeg", buffer: await sharp({ create: { width: 1600, height: 1200, channels: 3, background: colour } }).jpeg().toBuffer() };
@@ -91,7 +98,7 @@ test("the operator switches the album off: hosts and guests are not shown it, an
   await dismissOperatorWelcome(operator);
   await verifyEmail(operator, request, host.email);
   const link = await createDraft(operator, PAST);
-  await editSettings(operator, (sheet) => albumGroup(sheet).getByLabel(APPROVE_PHOTOS).check());
+  await editAlbum(operator, (sheet) => sheet.getByLabel(APPROVE_PHOTOS).check());
   await publishInEditor(operator);
 
   const priya = await guestGoing(browser, link, "Priya Nair");
@@ -118,11 +125,11 @@ test("the operator switches the album off: hosts and guests are not shown it, an
   expect((await operator.request.get(thumb)).status()).toBe(200);
   expect((await priya.request.get(thumb)).status()).toBe(404);
 
-  // The host's Settings sheet leaves out the Album group, and the rest still saves.
+  // The event has no Album tab, and its settings still save.
+  await toEditor(operator);
+  await expectNoAlbumPage(operator);
   await toEditor(operator);
   await editSettings(operator, async (sheet) => {
-    await expect(sheet.getByRole("group", { name: "Guests", exact: true })).toBeVisible();
-    await expect(albumGroup(sheet)).toHaveCount(0);
     await sheet.getByLabel("Plus-ones per guest").selectOption("2");
   });
 
@@ -131,9 +138,8 @@ test("the operator switches the album off: hosts and guests are not shown it, an
   await priya.reload();
   await expect(album(priya).getByRole("button", { name: "Photo 1 by Priya Nair, awaiting approval" })).toBeVisible();
   await toEditor(operator);
-  const sheet = await openSettings(operator);
-  await expect(albumGroup(sheet).getByLabel(APPROVE_PHOTOS)).toBeChecked();
-  await expect(sheet.getByLabel("Plus-ones per guest")).toHaveValue("2");
+  await expect((await openAlbum(operator)).getByLabel(APPROVE_PHOTOS)).toBeChecked();
+  await expect((await openSettings(operator)).getByLabel("Plus-ones per guest")).toHaveValue("2");
   await priya.context().close();
 });
 
@@ -224,8 +230,8 @@ test("with videos off, an album takes photos only, a video is refused, and a vid
 
   // The host's sheet keeps the album's group but leaves out the videos'.
   await toEditor(operator);
-  const sheet = await openSettings(operator);
-  await expect(albumGroup(sheet).getByLabel(APPROVE_PHOTOS)).toBeVisible();
+  const sheet = await openAlbum(operator);
+  await expect(sheet.getByLabel(APPROVE_PHOTOS)).toBeVisible();
   await expect(sheet.getByLabel("Allow videos")).toHaveCount(0);
 
   await switchFeature(operator, "Videos", true);
@@ -270,26 +276,24 @@ test("the Album switched off while an upload is half sent: the next part and the
 test("with Voting off, no event shows the Voting block; with the Album off, neither; switched back on, the block returns with its vote still open", async () => {
   const block = (sheet: Locator) => sheet.locator('[data-slot="voting-block"]');
   await toEditor(operator);
-  let sheet = await openSettings(operator);
+  let sheet = await openAlbum(operator);
   await savedAfter(operator, () => block(sheet).getByRole("button", { name: "Start voting" }).click());
   await expect(block(sheet)).toHaveAttribute("data-state", "open");
 
   await switchFeature(operator, "Voting", false);
   await toEditor(operator);
-  sheet = await openSettings(operator);
-  await expect(albumGroup(sheet)).toBeVisible();
+  sheet = await openAlbum(operator);
+  await expect(sheet.getByLabel(APPROVE_PHOTOS)).toBeVisible();
   await expect(block(sheet)).toHaveCount(0);
 
   await switchFeature(operator, "Voting", true);
   await switchFeature(operator, "Album", false);
   await toEditor(operator);
-  sheet = await openSettings(operator);
-  await expect(sheet.getByRole("group", { name: "Guests", exact: true })).toBeVisible();
-  await expect(block(sheet)).toHaveCount(0);
+  await expectNoAlbumPage(operator);
 
   await switchFeature(operator, "Album", true);
   await toEditor(operator);
-  sheet = await openSettings(operator);
+  sheet = await openAlbum(operator);
   await expect(block(sheet)).toHaveAttribute("data-state", "open");
   await expect(block(sheet)).toContainText("Voting is open");
 });
@@ -301,7 +305,7 @@ test("Voting switched off during an open vote: a page left open has its vote ref
   test.slow();
   const block = (sheet: Locator) => sheet.locator('[data-slot="voting-block"]');
   await operator.reload();
-  const names = (await openSettings(operator)).getByRole("group", { name: "Who added each item" });
+  const names = (await openAlbum(operator)).getByRole("group", { name: "Who added each item" });
   await savedAfter(operator, () => names.getByLabel("Never shown to guests").check());
 
   const ana = await guestGoing(browser, videoEvent, "Ana Ruiz");
@@ -335,7 +339,7 @@ test("Voting switched off during an open vote: a page left open has its vote ref
   await expect(star).toHaveAttribute("aria-pressed", "true");
   await expect(unnamed).toBeVisible();
   await toEditor(operator);
-  await expect(block(await openSettings(operator))).toHaveAttribute("data-state", "open");
+  await expect(block(await openAlbum(operator))).toHaveAttribute("data-state", "open");
   await ana.context().close();
   await operator.context().close();
 });

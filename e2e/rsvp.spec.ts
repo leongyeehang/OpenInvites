@@ -186,6 +186,7 @@ for (const layout of ["Poster", "Broadsheet", "Thread"] as const) {
   test(`a saved answer's confirmation offers Remove from the moment it is drawn, on the ${layout}`, async ({ page, browser, request }) => {
     test.slow();
     const host = await createPublished(browser, request, `rsvp-remove-ready-${layout.toLowerCase()}`, {
+      email: "none",
       title: "Ada’s birthday",
       start: "2027-03-06T19:00",
       plusOnes: "0",
@@ -196,6 +197,11 @@ for (const layout of ["Poster", "Broadsheet", "Thread"] as const) {
     await page.goto(host.link);
     await page.getByRole(going[0], { name: going[1], exact: true }).click();
     await page.getByLabel("Your name").fill("Priya Nair");
+    // The Poster's sheet has finished rising: pressed sooner than a hand could, its button moves
+    // out from under the press, which then sends nothing.
+    if (layout === "Poster") {
+      await page.getByRole("dialog", { name: "Your RSVP" }).evaluate((sheet) => Promise.all(sheet.getAnimations().map((animation) => animation.finished)));
+    }
     await watchForRemove(page);
     await page.getByRole("button", { name: send, exact: true }).click();
 
@@ -235,6 +241,7 @@ test("a guest removes their RSVP and the event forgets them", async ({ page, bro
 test("the host's plus-one settings decide what the guest is asked", async ({ page, browser, request }) => {
   test.slow();
   const host = await createPublished(browser, request, "rsvp-settings", {
+    email: "none",
     title: "Ada’s birthday",
     start: "2027-03-06T19:00",
     plusOnes: "1",

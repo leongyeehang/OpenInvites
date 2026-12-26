@@ -238,7 +238,7 @@ function frosted(shade: Rgb, tint: number, frost: number): Rgba {
 }
 
 // The smallest step, from `from` up to 1, at which `reads` holds; at 1 it always does here.
-function least(from: number, reads: (value: number) => boolean): number {
+export function least(from: number, reads: (value: number) => boolean): number {
   for (let step = Math.round(from * 100); step < 100; step++) if (reads(step / 100)) return step / 100;
   return 1;
 }
@@ -342,7 +342,7 @@ export function toneTokens(tone: Tone, backdrop: Backdrop, accent: string, use: 
 
 // Text on the accent: plum or white, whichever reads better (from the prototype), and black or
 // white on the few mid tones where neither reaches AA. One of those two always does.
-function onAccent(accent: Rgb): Rgb {
+export function onAccent(accent: Rgb): Rgb {
   const better = (a: Rgb, b: Rgb) => (contrast(a, accent) >= contrast(b, accent) ? a : b);
   const preferred = better(PLUM, WHITE);
   return contrast(preferred, accent) >= TARGET ? preferred : better(BLACK, WHITE);

@@ -542,6 +542,12 @@
   backdrop-filter: blur(24px); /* the glass's blur, backdrop-blur-xl */
   box-shadow: inset 0 0 0 1px var(--theme-glass-border), var(--shadow-glass);
 }
+/* An event's management pages (src/workspace/frame.tsx): the same scope, given solid colours
+   (src/themes/workspace.ts), so there is nothing behind a panel to blur. Only the band across the
+   top, a scope of its own over the poster, is glass. */
+.workspace > :not([data-slot="event-band"]) :is([data-slot="card"], [data-slot="alert"], [data-slot="glass"], [data-slot="veil"], footer *) {
+  backdrop-filter: none;
+}
 .site-page :is([data-slot="input"], [data-slot="textarea"], [data-slot="native-select"], [data-slot="card-footer"], [data-slot="button"][data-variant="outline"]) {
   background-color: var(--theme-glass-strong);
 }

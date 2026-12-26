@@ -4,13 +4,14 @@ import { getLocale, getTranslations } from "next-intl/server";
 import { refresh, revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { after } from "next/server";
-import { requireHost } from "@/auth/session";
+import { requireHost, type Host } from "@/auth/session";
 import { BRING_LIMITS, parseBringList, saveBring } from "@/bring";
 import type { Db } from "@/db/client";
 import { hostNeedsVerification } from "@/auth/verification";
 import { featureOn, siteFeatures } from "@/features";
 import { can } from "@/hosts/role";
 import type { FormState } from "@/lib/form-state";
+import { isMailConfigured } from "@/mail/config";
 import { guestMails } from "@/mail/guest-mail";
 import { queueMail } from "@/mail/outbox";
 import { instanceLimits } from "@/instance/repository";
@@ -18,17 +19,20 @@ import { kickMailWorker } from "@/mail/worker";
 import { parseOptions, pollState, whenOf, type OptionInput } from "@/polls/poll";
 import { countVoters, dropUnvotedPoll, findOption, openPoll, pickDate } from "@/polls/repository";
 import { parseQuestions } from "@/questions/question";
-import { saveQuestions } from "@/questions/repository";
+import { listQuestions, saveQuestions } from "@/questions/repository";
 import { EMPTY_RICH_TEXT, parseRichText, richTextToPlain } from "@/rich-text/rich-text";
 import { parseArrangementChange, sectionFeature, sectionId } from "@/sections";
 import { saveSchedule } from "@/schedule/repository";
 import { parseSchedule, parseScheduleRefresh } from "@/schedule/schedule";
-import { keptSettings, parseDrawnGroups, parseEventSettings, parseWhen, type SettingsFields, type WhenFields } from "./form";
+import { isSettingsPart, parseWhen, partChanges, type SettingsFields, type SettingsPart, type WhenFields } from "./form";
 import { eventsOwnedAtLimit } from "./limit";
 import { missingToPublish } from "./publish";
-import { changeEventArrangement, createEvent, findHostEvent, publishEvent, updateEvent, type Event, type EventChanges } from "./repository";
+import { changeEventArrangement, createEvent, findHostEvent, publishEvent, updateEvent, type Event, type EventChanges, type HostEvent } from "./repository";
 import { eventPaths, eventUrl } from "./slug";
 import { tellWebhooks } from "@/webhooks";
+import { asksDietary, kindChanges, KINDS, type Kind } from "@/workspace/kinds";
+import { eventPage } from "@/workspace/paths";
+import { redrawEvent } from "@/workspace/redraw";
 import { formatWhen, isTimeZone } from "./time";
 
 // The editor's actions (M4 spec, "The editor"): a new event starts as a blank draft, and each piece
@@ -44,7 +48,9 @@ export type SaveResult = { saved: true } | { saved: false; error: string; field?
 // The zone is the host's device's, which the browser posts, until the date sheet says otherwise.
 // The operator's limit on events per host applies here, as the form's did. Comments and who sees
 // Who's coming, which Arrange switches (M8 ticket 26), start as the columns' defaults: on, and
-// guests who have replied.
+// guests who have replied. A guest's email is asked for, as optional, wherever the site can send mail:
+// reminders are on from the start, and without an address they would reach nobody (event workspace
+// spec, "Setting up and publishing"). Events from before keep what they have.
 export async function newEventAction(_: FormState, formData: FormData): Promise<FormState> {
   const host = await requireHost();
   const t = await getTranslations("Events");
@@ -66,7 +72,7 @@ export async function newEventAction(_: FormState, formData: FormData): Promise<
     requirePlusOneNames: false,
     capacity: null,
     approvalRequired: false,
-    emailField: "none",
+    emailField: isMailConfigured() ? "optional" : "none",
     phoneField: "none",
     verifyEmail: false,
     notifyOnRsvp: true,
@@ -88,7 +94,7 @@ export async function newEventAction(_: FormState, formData: FormData): Promise<
     albumReminderDays: limits.albumReminderDefaultDays,
     locale: await getLocale(),
   });
-  redirect(`/events/${created.id}`);
+  redirect(eventPage(created.id, "edit"));
 }
 
 // The event a host may edit, or nothing, answered as an event that is not theirs would be.
@@ -99,19 +105,13 @@ async function editable(id: string) {
 }
 
 // Saves one piece, refreshing every page that shows the event, and kicks the mail worker when a
-// change queued mail (a capacity raised, approval turned off). Invite-only turned on or off also
-// refreshes the invite list, which it may have added to and whose rows it changes, and the guest
-// list (M6 ticket 08).
+// change queued mail (a capacity raised, approval turned off).
 async function save(hostId: string, event: Event, changes: Partial<EventChanges>, alongside?: (tx: Db) => Promise<void>): Promise<SaveResult> {
   const saved = await updateEvent(hostId, event.id, { ...changes, locale: await getLocale() }, alongside);
   if (!saved) return { saved: false, error: (await getTranslations("Events"))("errors.notFound") };
   if (saved.mailed) after(kickMailWorker);
   for (const path of eventPaths(saved.updated)) revalidatePath(path);
-  revalidatePath(`/events/${event.id}`);
-  if (saved.updated.inviteOnly !== event.inviteOnly) {
-    revalidatePath(`/events/${event.id}/invites`);
-    revalidatePath(`/events/${event.id}/guests`);
-  }
+  redrawEvent(event.id);
   return { saved: true };
 }
 
@@ -155,7 +155,7 @@ export async function savePollAction(id: string, posted: OptionInput[]): Promise
   if (!options.ok) return { saved: false, error: t(`errors.${options.error}`) };
   if ((await openPoll(event.id, options.options)) === "hasVotes") return { saved: false, error: t("errors.pollHasVotes") };
   for (const path of eventPaths(event)) revalidatePath(path);
-  revalidatePath(`/events/${event.id}`);
+  redrawEvent(event.id);
   return { saved: true };
 }
 
@@ -172,7 +172,7 @@ export async function saveScheduleAction(id: string, posted: { items: unknown; r
   if (!refresh) return { saved: false, error: t("errors.scheduleInvalid") };
   await saveSchedule(event.id, schedule.items, refresh);
   for (const path of eventPaths(event)) revalidatePath(path);
-  revalidatePath(`/events/${event.id}`);
+  redrawEvent(event.id);
   return { saved: true };
 }
 
@@ -199,7 +199,7 @@ export async function pickDateAction(id: string, optionId: string): Promise<Save
   if (!picked) return { saved: false, error: t("errors.pollNotNow") };
   after(kickMailWorker);
   for (const path of eventPaths(event)) revalidatePath(path);
-  revalidatePath(`/events/${event.id}`);
+  redrawEvent(event.id);
   return { saved: true };
 }
 
@@ -228,64 +228,82 @@ export async function saveDescriptionAction(id: string, posted: string): Promise
   return save(found.host.id, found.event, { description: richTextToPlain(description.doc), descriptionRich: description.doc });
 }
 
-// Everything a guest does not see, from the Settings sheet, which posts all of it at each change,
-// less the groups the operator's switches leave out, which keep what the event has (M8 ticket 01):
-// those off as the save arrives, and those the posting sheet did not draw, which it names (the
-// whole-branch review).
-export async function saveSettingsAction(id: string, formData: FormData): Promise<SaveResult> {
+// One part of the settings (event workspace spec, "Saving"), from the page that shows it: only what
+// that part drew is changed, whatever else has been saved since the page was opened (events/form.ts,
+// partChanges). What guests are asked carries its questions and bring list with it.
+export async function saveSettingsPartAction(id: string, part: SettingsPart, formData: FormData): Promise<SaveResult> {
   const found = await editable(id);
   const t = await getTranslations("Events");
-  if (!found) return { saved: false, error: t("errors.notFound") };
+  if (!found || !isSettingsPart(part)) return { saved: false, error: t("errors.notFound") };
   const text = (name: string) => {
     const value = formData.get(name);
     return typeof value === "string" ? value : "";
   };
+  const ticked = (name: string) => formData.get(name) === "on";
   const fields: SettingsFields = {
     plusOnesAllowed: text("plusOnesAllowed"),
-    requirePlusOneNames: formData.get("requirePlusOneNames") === "on",
+    requirePlusOneNames: ticked("requirePlusOneNames"),
     capacity: text("capacity"),
-    approvalRequired: formData.get("approvalRequired") === "on",
+    approvalRequired: ticked("approvalRequired"),
     emailField: text("emailField"),
     phoneField: text("phoneField"),
-    verifyEmail: formData.get("verifyEmail") === "on",
-    notifyOnRsvp: formData.get("notifyOnRsvp") === "on",
-    remindersEnabled: formData.get("remindersEnabled") === "on",
-    followUpEnabled: formData.get("followUpEnabled") === "on",
-    notifyOnComment: formData.get("notifyOnComment") === "on",
+    verifyEmail: ticked("verifyEmail"),
+    notifyOnRsvp: ticked("notifyOnRsvp"),
+    remindersEnabled: ticked("remindersEnabled"),
+    followUpEnabled: ticked("followUpEnabled"),
+    notifyOnComment: ticked("notifyOnComment"),
     albumVisibility: text("albumVisibility"),
-    albumApprovalRequired: formData.get("albumApprovalRequired") === "on",
-    notifyOnPhoto: formData.get("notifyOnPhoto") === "on",
-    albumVideosAllowed: formData.get("albumVideosAllowed") === "on",
+    albumApprovalRequired: ticked("albumApprovalRequired"),
+    notifyOnPhoto: ticked("notifyOnPhoto"),
+    albumVideosAllowed: ticked("albumVideosAllowed"),
     albumMaxVideoMinutes: text("albumMaxVideoMinutes"),
     albumMaxVideoMb: text("albumMaxVideoMb"),
     albumCopySizes: formData.getAll("albumCopySizes").filter((each) => typeof each === "string"),
-    albumKeepTakenAt: formData.get("albumKeepTakenAt") === "on",
-    albumKeepCamera: formData.get("albumKeepCamera") === "on",
+    albumKeepTakenAt: ticked("albumKeepTakenAt"),
+    albumKeepCamera: ticked("albumKeepCamera"),
     albumOrder: text("albumOrder"),
-    inviteOnly: formData.get("inviteOnly") === "on",
+    // Who can open it is two choices to press, not a box.
+    inviteOnly: text("inviteOnly") === "yes",
   };
   const switches = await siteFeatures();
   const on = { album: featureOn(switches, "album"), videos: featureOn(switches, "videos") };
-  const settings = parseEventSettings(keptSettings(fields, found.event, on, parseDrawnGroups(text("drawnGroups"))));
-  if (!settings.ok) return { saved: false, error: t(`errors.${settings.error}`), field: settings.error === "capacityInvalid" ? "capacity" : undefined };
-  let posted: unknown = [];
-  const raw = text("questions");
-  if (raw) {
-    try {
-      posted = JSON.parse(raw);
-    } catch {
-      posted = null;
-    }
+  const parsed = partChanges(part, fields, text("drawn").split(/\s+/), found.event, on);
+  if (!parsed.ok) return { saved: false, error: t(`errors.${parsed.error}`), field: parsed.error === "capacityInvalid" ? "capacity" : undefined };
+  if (part !== "ask") return save(found.host.id, found.event, parsed.changes);
+
+  let posted: unknown = null;
+  try {
+    posted = JSON.parse(text("questions") || "[]");
+  } catch {
+    // Refused below, as anything else that is not a list of questions is.
   }
   const questions = parseQuestions(posted);
   if (!questions.ok) return { saved: false, error: t(`errors.${questions.error}`), field: "questions" };
   const bring = parseBringList(text("bring"));
   if (!bring.ok) return { saved: false, error: t(`errors.${bring.error}`, BRING_LIMITS), field: "bring" };
-  return save(found.host.id, found.event, settings.settings, async (tx) => {
-    await saveQuestions(found.event.id, questions.questions, tx);
-    // A sheet drawn before there was a bring list posts none, and changes none.
+  return save(found.host.id, found.event, parsed.changes, async (tx) => {
+    if (formData.has("questions")) await saveQuestions(found.event.id, questions.questions, tx);
     if (formData.has("bring")) await saveBring(found.event.id, bring.things, tx);
   });
+}
+
+// Setting a draft up as one of the three kinds (event workspace spec): the kind's own settings and
+// nothing else, with its question for a dinner that asks none.
+export async function applyKindAction(id: string, kind: Kind): Promise<SaveResult> {
+  const found = await editable(id);
+  const t = await getTranslations("Events");
+  if (!found || found.event.state !== "draft" || !KINDS.includes(kind)) return { saved: false, error: t("errors.notFound") };
+  const prompt = (await getTranslations("Workspace.kinds"))("dietary");
+  return save(found.host.id, found.event, kindChanges(kind, isMailConfigured()), async (tx) => {
+    if (asksDietary(kind, (await listQuestions(id, tx)).length)) await saveQuestions(id, [{ type: "text", prompt, options: [], required: false, position: 0 }], tx);
+  });
+}
+
+// "Ask for an email", offered where the site would write to guests and none is asked for.
+export async function askForEmailAction(id: string): Promise<SaveResult> {
+  const found = await editable(id);
+  if (!found) return { saved: false, error: (await getTranslations("Events"))("errors.notFound") };
+  return found.event.emailField === "none" ? save(found.host.id, found.event, { emailField: "optional" }) : { saved: true };
 }
 
 // One change from the Arrange sheet (M8 ticket 25): a section moved, switched, or (later tickets)
@@ -317,17 +335,31 @@ export async function arrangeAction(eventId: string, posted: unknown): Promise<A
 }
 
 // Publishing needs a title and a date (M4 spec, "The editor"): which is missing is said, and the
-// editor puts the focus on it. A published event opens its share page, with its link to send.
+// editor puts the focus on it. With both, Publish in the editor goes on to how the event should work,
+// where it is published (event workspace spec, "Setting up and publishing").
 export type PublishResult = { missing: "title" | "date"; error: string } | undefined;
 
-export async function publishAction(id: string): Promise<PublishResult> {
+async function publishable(id: string): Promise<{ host: Host; event: HostEvent; refusal: PublishResult }> {
   const host = await requireHost();
   const event = await findHostEvent(host.id, id);
   if (!event || !can(event.role, "publish")) redirect("/dashboard");
-  const t = await getTranslations("Editor");
   const missing = missingToPublish(event);
-  if (missing) return { missing, error: t(missing === "title" ? "publishing.needsTitle" : "publishing.needsDate") };
+  const t = await getTranslations("Editor");
+  return { host, event, refusal: missing && { missing, error: t(missing === "title" ? "publishing.needsTitle" : "publishing.needsDate") } };
+}
+
+export async function setUpAction(id: string): Promise<PublishResult> {
+  const { event, refusal } = await publishable(id);
+  if (refusal) return refusal;
+  redirect(eventPage(event.id, "publish"));
+}
+
+// A published event goes on to inviting people, which says that it is published.
+export async function publishAction(id: string): Promise<PublishResult> {
+  const { host, event, refusal } = await publishable(id);
+  if (refusal) return refusal;
   if (await publishEvent(host.id, id)) await tellWebhooks(id, "event.published");
   for (const path of eventPaths(event)) revalidatePath(path);
-  redirect(`/events/${id}/share`);
+  redrawEvent(id);
+  redirect(`${eventPage(id, "invite")}?published`);
 }

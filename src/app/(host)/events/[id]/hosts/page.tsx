@@ -24,6 +24,7 @@ import { listCoHostLinks } from "@/hosts/repository";
 import { can } from "@/hosts/role";
 import { ClientMessages } from "@/locale/client-messages";
 import { Glass } from "@/themes/glass";
+import { eventPage } from "@/workspace/paths";
 import { ManageHeading, ManageIntro } from "../manage-heading";
 import { CoHostLinkForm } from "./co-host-link-form";
 import { RevokeLinkForm } from "./revoke-link-form";
@@ -52,10 +53,10 @@ export default async function HostsPage({ params }: PageProps<"/events/[id]/host
   return (
     <>
       <ManageIntro
-        back={`/events/${event.id}`}
-        label={t("backToEvent")}
+        back={eventPage(event.id, "settings")}
+        label={t("backToSettings")}
         heading={
-          <ManageHeading font={event.theme.font} id={HEADING}>
+          <ManageHeading id={HEADING}>
             {t("title")}
           </ManageHeading>
         }

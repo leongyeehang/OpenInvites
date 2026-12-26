@@ -391,7 +391,7 @@ function NewHostInvitation({ link, sentTo, notSent }: { link: string; sentTo?: s
   const t = useTranslations("Instance.invitations");
   const [copied, setCopied] = useState(false);
 
-  // As on the share page: a browser that refuses the clipboard leaves the link on the page to
+  // As on Invite people: a browser that refuses the clipboard leaves the link on the page to
   // select by hand, and "Copied" is said for a moment rather than forever.
   const copy = async () => {
     try {

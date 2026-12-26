@@ -1,4 +1,4 @@
-import { createPublished, openMore, openSettings, savedAfter } from "./events";
+import { home, expectPeople, createPublished, openSettings, savedAfter } from "./events";
 import { expectSignedInAs, latestMailTo, mailCountTo, MAILPIT, newHost, OPERATOR, PASSWORD, signIn, submitSignUp } from "./hosts";
 import { clientAddress, expect, scriptsNotFromTheApp, test, type APIRequestContext, type Page, type Route } from "./test";
 
@@ -170,10 +170,7 @@ test.describe("on an instance whose operator has set Turnstile's keys", () => {
     await expect(page.getByText(CHECK_FAILED)).toBeHidden();
 
     // The refused posts saved nothing: the host has the one reply.
-    await openMore(host.page);
-    await host.page.getByRole("link", { name: "Guest list" }).click();
-    await expect(host.page.getByRole("heading", { name: "Guest list" })).toBeVisible();
-    await expect(host.page.getByText("1 person expected · 1 going · 0 maybe · 0 can’t go")).toBeVisible();
+    await expectPeople(host.page, { All: 1, Going: 1 });
     await expect(host.page.getByText("Priya Nair", { exact: true })).toHaveCount(1);
 
     await host.context.close();
@@ -227,7 +224,7 @@ test.describe("on an instance whose operator has set Turnstile's keys", () => {
 
   test("a guest replies in the Thread past the check, and reports the page, once its check has passed", async ({ page, browser, request }) => {
     test.slow();
-    const host = await createPublished(browser, request, "turnstile-thread", { layout: "Thread", title: "Ada’s party", start: "2027-03-06T15:00", plusOnes: "0" });
+    const host = await createPublished(browser, request, "turnstile-thread", { layout: "Thread", title: "Ada’s party", start: "2027-03-06T15:00", plusOnes: "0", email: "none" });
 
     await page.goto(host.link);
     await page.getByRole("button", { name: "Going", exact: true }).click();
@@ -279,7 +276,7 @@ test.describe("on an instance whose operator has set Turnstile's keys", () => {
     request,
   }) => {
     test.slow();
-    const host = await createPublished(browser, request, "turnstile-thread-typing", { layout: "Thread", title: "Ada’s party", start: "2027-03-06T15:00", plusOnes: "0" });
+    const host = await createPublished(browser, request, "turnstile-thread-typing", { layout: "Thread", title: "Ada’s party", start: "2027-03-06T15:00", plusOnes: "0", email: "none" });
     // Cloudflare's script is held until the guest has typed, so the check is running while they do.
     const held = await holdCloudflare(page);
     await page.goto(host.link);
@@ -370,9 +367,9 @@ test.describe("on an instance whose operator has set Turnstile's keys", () => {
     const meiEmail = newHost("turnstile-locked-mei").email;
     const settings = await openSettings(host.page);
     await savedAfter(host.page, () =>
-      settings.getByRole("group", { name: "Guests", exact: true }).getByLabel("Invite-only: only people on the invite list can open the invitation", { exact: true }).check(),
+      settings.getByLabel("Only people you invite", { exact: true }).check(),
     );
-    await settings.getByRole("link", { name: "Manage the invite list" }).click();
+    await host.page.goto(`${home(host.page)}/invite`);
     await host.page.getByLabel("Name", { exact: true }).fill("Mei Lin");
     await host.page.getByLabel("Email", { exact: true }).fill(meiEmail);
     await host.page.getByRole("button", { name: "Make link" }).click();

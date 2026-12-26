@@ -9,7 +9,7 @@ export async function DraftNotice({ eventId }: { eventId: string }) {
   return (
     <Glass strong className="flex flex-wrap items-center justify-between gap-3 rounded-2xl px-4 py-3 text-sm">
       <p>{t("draftBanner")}</p>
-      <Link href={`/events/${eventId}`} className="rounded-full bg-theme-accent px-3 py-1.5 text-xs font-medium text-theme-on-accent hover:opacity-90">
+      <Link href={`/events/${eventId}/edit`} className="rounded-full bg-theme-accent px-3 py-1.5 text-xs font-medium text-theme-on-accent hover:opacity-90">
         {t("edit")}
       </Link>
     </Glass>

@@ -1,6 +1,6 @@
 import sharp from "sharp";
 import {
-  addSection,
+  openPerson, home, openAlbum, addSection,
   closeDesign,
   closeSheets,
   createDraft,
@@ -13,7 +13,7 @@ import {
   saveStatus,
   setSchedule,
   toEditor,
-  writeLink,
+  writeLink
 } from "./events";
 import { expectRingStandsOut } from "./contrast";
 import { hostWithShelves, SHELVES } from "./dashboard";
@@ -125,7 +125,7 @@ test("a guest answers Going with a plus-one and a required question by keyboard 
 
 test("a guest answers Going with a plus-one and a required question by keyboard alone, in the Thread's composer", async ({ page, browser, request }) => {
   test.slow();
-  const host = await createPublished(browser, request, "keyboard-thread", { ...EVENT, layout: "Thread" });
+  const host = await createPublished(browser, request, "keyboard-thread", { ...EVENT, layout: "Thread", email: "none" });
   await page.goto(host.link);
 
   // Each answer the composer offers takes the focus once the host has asked for it.
@@ -274,8 +274,8 @@ test("a guest gives the phone number the host asked for by keyboard alone, on th
   await expect(page.getByRole("heading", { name: "You’re going!" })).toBeFocused({ timeout: 15_000 });
   await expect(page.getByText("Phone: (02) 555-1234", { exact: true })).toBeVisible();
 
-  await host.page.goto(`${host.page.url()}/guests`);
-  await expect(host.page.getByRole("region", { name: /^Going/ }).getByText("(02) 555-1234", { exact: true })).toBeVisible();
+  const panel = await openPerson(host.page, "Priya Nair", "going");
+  await expect(panel.getByText("(02) 555-1234", { exact: true })).toBeVisible();
   await host.context.close();
 });
 
@@ -664,16 +664,11 @@ for (const colorScheme of ["light", "dark"] as const) {
     await createDraft(page, { title: "Ada’s birthday", start: "2027-03-06T19:00" });
     const manage = page.url();
 
-    // The editor's sheets: When, About, Settings and More.
+    // The editor's sheets: When, About and More.
     const sheets: [opener: Locator, name: string, controls: (sheet: Locator) => Locator[]][] = [
       [page.getByRole("button", { name: /^When:/ }), "When", (sheet) => [sheet.getByLabel("All day"), sheet.getByLabel("Time zone"), sheet.getByRole("button", { name: "Done" })]],
       [page.getByRole("button", { name: /^About:/ }), "About", (sheet) => [sheet.getByLabel("Description"), sheet.getByRole("button", { name: "Bold" })]],
-      [
-        page.getByRole("navigation", { name: "Design the invitation" }).getByRole("button", { name: "Settings" }),
-        "Settings",
-        (sheet) => [sheet.getByLabel("Plus-ones per guest"), sheet.getByRole("button", { name: "Add a question" })],
-      ],
-      [page.getByRole("button", { name: "More" }), "More", (sheet) => [sheet.getByRole("link", { name: "Guest list" }), sheet.getByRole("button", { name: "Delete event" })]],
+      [page.getByRole("button", { name: "More" }), "More", (sheet) => [sheet.getByRole("link", { name: "People" }), sheet.getByRole("button", { name: "Delete event" })]],
     ];
     for (const [opener, name, controls] of sheets) {
       await opener.click();
@@ -684,8 +679,16 @@ for (const colorScheme of ["light", "dark"] as const) {
       await expect(sheet).toBeHidden();
     }
 
-    await page.goto(`${manage}/share`);
-    await expectRingStandsOut(page, page.getByRole("link", { name: "Back to the event" }));
+    // The event's own pages: a button of the band, on the poster; a tab; a part of Settings folded;
+    // and what is in the parts, on their panels.
+    await page.goto(`${home(manage)}/settings`);
+    await expectRingStandsOut(page, page.getByRole("link", { name: "Preview", exact: true }));
+    await expectRingStandsOut(page, page.getByRole("navigation", { name: "This event" }).getByRole("link", { name: "People" }));
+    await expectRingStandsOut(page, page.locator("details[data-part] > summary").nth(1));
+    const settings = await openSettings(page);
+    await expectRingStandsOut(page, settings.getByLabel("Plus-ones per guest"));
+    await expectRingStandsOut(page, settings.getByRole("radio", { name: "Anyone with the link", exact: true }));
+    await expectRingStandsOut(page, settings.getByRole("button", { name: "Add a question" }));
 
     // The header's bar of glass, and a field and its button on Account (M8 ticket 20).
     await page.goto("/dashboard");
@@ -728,7 +731,7 @@ for (const colorScheme of ["light", "dark"] as const) {
 // read against the poster and the glass round it (e2e/contrast.ts). The ring round the header's
 // initials is read with the New event pill hidden, as the 12px strip beside them reaches it.
 async function firstFiveStopsRinged(page: Page, where: string) {
-  await expect(page.locator(".site-page")).toHaveCount(1);
+  await expect(page.locator(".site-page:not(.site-page .site-page)")).toHaveCount(1);
   for (let stop = 1; stop <= 5; stop++) {
     await page.keyboard.press("Tab");
     const marked = await page.evaluate((at) => {
@@ -763,7 +766,7 @@ test("every site page shows its focus on its poster", async ({ page, browser, re
   const editor = host.page.url();
   await host.page.goto("/account");
   await firstFiveStopsRinged(host.page, "account");
-  await host.page.goto(`${editor}/invites`);
+  await host.page.goto(`${home(editor)}/invite`);
   await firstFiveStopsRinged(host.page, "invites");
   await host.context.close();
 
@@ -787,9 +790,9 @@ test("a host walks the dashboard by keyboard, from the header through Next up to
     page.getByRole("banner").getByRole("button", { name: "Account menu" }),
     page.getByRole("region", { name: "Waiting for you", exact: true }).getByRole("link", { name: "1 reply to approve" }),
     nextUp.getByRole("link", { name: new RegExp(SHELVES.nextUp) }),
-    nextUp.getByRole("link", { name: "Guests" }),
+    nextUp.getByRole("link", { name: "People" }),
     nextUp.getByRole("link", { name: "Edit" }),
-    nextUp.getByRole("link", { name: "Share" }),
+    nextUp.getByRole("link", { name: "Invite", exact: true }),
     page.getByRole("region", { name: "Coming up", exact: true }).getByRole("link", { name: new RegExp(SHELVES.comingUp) }),
     page.getByRole("region", { name: "Drafts", exact: true }).getByRole("link", { name: new RegExp(SHELVES.draft) }),
     page.getByRole("region", { name: "Past", exact: true }).getByRole("link", { name: new RegExp(SHELVES.past) }),
@@ -905,9 +908,9 @@ test("an invitee opens an invite-only event by keyboard alone, with Send it agai
   const meiEmail = newHost("keyboard-locked-mei").email;
   const sheet = await openSettings(host.page);
   await savedAfter(host.page, () =>
-    sheet.getByRole("group", { name: "Guests", exact: true }).getByLabel("Invite-only: only people on the invite list can open the invitation", { exact: true }).check(),
+    sheet.getByLabel("Only people you invite", { exact: true }).check(),
   );
-  await sheet.getByRole("link", { name: "Manage the invite list" }).click();
+  await host.page.goto(`${home(host.page)}/invite`);
   await host.page.getByLabel("Name", { exact: true }).fill("Mei Lin");
   await host.page.getByLabel("Email", { exact: true }).fill(meiEmail);
   await host.page.getByRole("button", { name: "Make link" }).click();
@@ -966,8 +969,8 @@ test("an invitee opens an invite-only event by keyboard alone, with Send it agai
 test("a host approves one waiting photo and deletes another in the album's viewer by keyboard alone", async ({ browser, request }) => {
   test.slow();
   const host = await createPublished(browser, request, "keyboard-album", { title: "Ada’s garden party", start: "2026-01-10T16:00", plusOnes: "0" });
-  const settings = await openSettings(host.page);
-  await savedAfter(host.page, () => settings.getByRole("group", { name: "Album", exact: true }).getByLabel("Approve photos before they’re shown").check());
+  const settings = await openAlbum(host.page);
+  await savedAfter(host.page, () => settings.getByLabel("Approve photos before they’re shown").check());
   await host.page.keyboard.press("Escape");
 
   // A guest replies and adds two photos, which wait.
@@ -1021,9 +1024,9 @@ test("a host approves one waiting photo and deletes another in the album's viewe
   await host.context.close();
 });
 
-// M6 ticket 10: on the Invites page, with personal letters on, a host shares an invite's link,
-// sends its invitation and sends it again, and writes and saves its letter, by keyboard alone; then
-// sends everyone not yet sent theirs, and the button keeps the focus (M6 final review).
+// M6 ticket 10: with personal letters on, a host opens the panel of a person they invited, shares
+// their link, sends the invitation and sends it again, and writes and saves the letter, by keyboard
+// alone; then sends everyone not yet sent theirs, and the button keeps the focus (M6 final review).
 test("a host shares, sends, sends again and writes the letter of an invite, and sends to everyone not yet sent, by keyboard alone", async ({ browser, request }) => {
   test.slow();
   const host = await createPublished(browser, request, "keyboard-invites", { title: "Ada’s supper club", start: "2027-03-06T19:00", plusOnes: "0" });
@@ -1039,14 +1042,21 @@ test("a host shares, sends, sends again and writes the letter of an invite, and 
       },
     });
   });
-  await page.goto(`${page.url()}/invites`);
+  const invite = `${home(page)}/invite`;
+  await page.goto(invite);
   await page.getByRole("checkbox", { name: "Personal letters" }).click();
   await expect(page.getByRole("textbox", { name: "Letter", exact: true })).toBeVisible({ timeout: 15_000 });
   await page.getByLabel("Name", { exact: true }).fill("Mei Lin");
   await page.getByLabel("Email", { exact: true }).fill(meiEmail);
   await page.getByRole("button", { name: "Make link" }).click();
   await expect(page.getByRole("status").filter({ hasText: /^Made a link for / })).toHaveText("Made a link for Mei Lin.", { timeout: 15_000 });
-  const row = page.getByRole("listitem").filter({ has: page.getByText("Mei Lin", { exact: true }) });
+
+  // Her row on People, with Enter, opens her panel, which takes the focus.
+  await page.goto(`${home(page)}/people`);
+  await tabTo(page, page.locator('[data-slot="people"]').getByRole("link", { name: /^Mei Lin/ }));
+  await page.keyboard.press("Enter");
+  const row = page.locator('[data-slot="person"]');
+  await expect(row.getByRole("heading", { level: 2, name: "Mei Lin" })).toBeFocused();
 
   // Share, with Enter.
   await tabTo(page, row.getByRole("button", { name: "Share link for Mei Lin" }));
@@ -1083,10 +1093,13 @@ test("a host shares, sends, sends again and writes the letter of an invite, and 
 
   // Send to everyone not yet sent, with Enter, sends Kai's, the one left, and keeps the focus: with
   // nobody left to send to, it reads as disabled where it stands.
+  await page.goto(invite);
   await page.getByLabel("Name", { exact: true }).fill("Kai Tan");
   await page.getByLabel("Email", { exact: true }).fill(kaiEmail);
   await page.getByRole("button", { name: "Make link" }).click();
   await expect(page.getByRole("status").filter({ hasText: /^Made a link for / })).toHaveText("Made a link for Kai Tan.", { timeout: 15_000 });
+  // It stands above the form, so the walk is from the top of the page again.
+  await page.reload();
   await tabTo(page, page.getByRole("button", { name: "Send to everyone not yet sent (1)" }));
   await page.keyboard.press("Enter");
   await expect(page.getByText("Sent 1 invitation.", { exact: true })).toBeVisible({ timeout: 15_000 });
@@ -1121,7 +1134,7 @@ test("the album vote by keyboard alone: the host's Voting block, a guest's stars
   // The block, walked from its own fields (the sheet's other groups have tests of their own): Start
   // voting, back from Who may vote, then a second award moved up, by keyboard.
   const page = host.page;
-  const block = (await openSettings(page)).locator('[data-slot="voting-block"]');
+  const block = (await openAlbum(page)).locator('[data-slot="voting-block"]');
   await savedAfter(page, () => block.getByRole("button", { name: "Best photo", exact: true }).click());
   const whoMayVote = block.getByLabel("Who may vote", { exact: true });
   await whoMayVote.focus();

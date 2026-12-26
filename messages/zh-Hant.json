@@ -173,7 +173,7 @@
       "datePoll": "日期投票進行中",
       "guests": "賓客",
       "edit": "編輯",
-      "share": "分享",
+      "share": "邀請",
       "cancelled": "已取消",
       "draft": "草稿",
       "firstTitle": "製作你的第一張邀請函",
@@ -578,11 +578,11 @@
     },
     "retentionWarning": {
       "subject": "「{title}」將於 {date} 刪除",
-      "body": "「{title}」將於 {date} 刪除，賓客名單、相簿和其他所有相關內容也會一併刪除。\n\n本站的活動會在結束 {days, plural, other {# 天}}後刪除，這是本站對所有活動的規定。\n\n如果想保留活動詳情日後再用，請在刪除前開啟活動，選擇「複製活動」。副本會保留詳情、外觀、問題和設定，但不包括賓客。記得為副本設定新的日期。\n\n如果想保留照片和影片，請在活動設定中選擇「下載相簿」。賓客名單可以在名單頁面下載。\n\n你的活動：\n{url}"
+      "body": "「{title}」將於 {date} 刪除，賓客名單、相簿和其他所有相關內容也會一併刪除。\n\n本站的活動會在結束 {days, plural, other {# 天}}後刪除，這是本站對所有活動的規定。\n\n如果想保留活動詳情日後再用，請在刪除前開啟活動，選擇「複製活動」。副本會保留詳情、外觀、問題和設定，但不包括賓客。記得為副本設定新的日期。\n\n如果想保留照片和影片，請在活動的「相簿」頁面選擇「下載相簿」。賓客名單可以在「賓客」頁面下載。\n\n你的活動：\n{url}"
     },
     "albumReminder": {
       "subject": "「{title}」的相簿：清空還是保留？",
-      "body": "你曾要求在「{title}」結束 {days, plural, other {# 天}}後提醒你處理相簿。相簿裡有 {photos, plural, other {# 張照片}}和 {videos, plural, other {# 部影片}}（{size}）。\n\n這次提醒不會刪除任何內容。開啟活動，選擇「清空相簿」釋放空間，或選擇「保留」。\n\n你的活動：\n{url}\n\n要停止這類提醒，請在活動設定的「提醒我處理相簿」下選擇「從不」。"
+      "body": "你曾要求在「{title}」結束 {days, plural, other {# 天}}後提醒你處理相簿。相簿裡有 {photos, plural, other {# 張照片}}和 {videos, plural, other {# 部影片}}（{size}）。\n\n這次提醒不會刪除任何內容。開啟活動，選擇「清空相簿」釋放空間，或選擇「保留」。\n\n你的活動：\n{url}\n\n要停止這類提醒，請在活動「相簿」頁面的「提醒我處理相簿」下選擇「從不」。"
     },
     "albumCleared": {
       "subject": "本站營運者清空了「{title}」的相簿",
@@ -649,17 +649,13 @@
       "plusOnesAllowedHint": "一位賓客最多可以帶幾個人。",
       "requirePlusOneNames": "要求填寫每位同伴的名字",
       "guests": {
-        "title": "賓客",
         "capacity": "人數上限",
         "capacityHint": "和預計人數的算法一樣：回覆「參加」的賓客及其同伴都算在內，待定的不算。留空則接納所有人。本站每場活動最多接受 {max, number} 則回覆。",
         "approval": "每位賓客須經你核准，才會列入賓客名單",
         "approvalHint": "等待期間，賓客可以看到邀請，但看不到留言；只有當所有開啟連結的人都看得到賓客名單時，他們才看得到。",
-        "inviteOnly": "僅限受邀者：只有邀請名單上的人才能開啟邀請",
-        "inviteOnlyHint": "受邀者在每台裝置上都要用驗證碼確認電子郵件；只留了電話號碼的人憑自己的連結即可開啟。已經回覆的賓客會被加進名單；留了電子郵件的人只需確認一次。",
-        "manageInvites": "管理邀請名單"
+        "inviteOnlyHint": "受邀者在每台裝置上都要用驗證碼確認電子郵件；只留了電話號碼的人憑自己的連結即可開啟。已經回覆的賓客會被加進名單；留了電子郵件的人只需確認一次。"
       },
       "contact": {
-        "title": "聯絡方式",
         "email": "電子郵件",
         "verifyEmail": "用驗證碼驗證電子郵件",
         "verifyEmailHint": "賓客須輸入我們寄到其電子郵件的六位數驗證碼，回覆才會儲存。",
@@ -782,8 +778,6 @@
     },
     "manage": {
       "link": "活動連結",
-      "opened": "活動頁面已被開啟 {count, plural, other {#}} 次",
-      "headcountOf": "預計 {count, plural, other {# 人}}（共 {capacity, plural, other {# 個名額}}）",
       "deletionDate": "這個活動將於 {date} 刪除。",
       "view": "開啟活動頁面",
       "publish": "發布",
@@ -797,8 +791,6 @@
       "duplicatedFrom": "複製自「{title}」",
       "publishedHint": "任何持有連結的人都能開啟活動頁面。你做的修改會馬上顯示在那裡。",
       "draftHint": "活動還是草稿時，只有主辦人能開啟這個連結。",
-      "guests": "賓客名單",
-      "invites": "專屬邀請",
       "cancel": "取消活動",
       "cancelHint": "頁面會保留並顯示取消通知，不再接受回覆。",
       "cancelTitle": "取消「{title}」？",
@@ -811,9 +803,6 @@
       "deleteTitle": "刪除「{title}」？",
       "deleteText": "{count, plural, =0 {還沒有人回覆，所以不會刪除其他內容。連結將會失效。} other {# 則回覆及其中的回答都會被刪除。連結將會失效。}}",
       "deleteConfirm": "確認刪除",
-      "share": "分享",
-      "announcements": "公告",
-      "wall": "照片牆",
       "hosts": "主辦人",
       "coHost": "共同主辦人",
       "leave": "退出這個活動"
@@ -849,8 +838,6 @@
       "resend": "重新寄送郵件"
     },
     "share": {
-      "title": "分享這個活動",
-      "backToEvent": "返回活動",
       "copy": "複製連結",
       "copied": "已複製",
       "share": "分享…",
@@ -863,7 +850,6 @@
       "resetText": "你分享過的連結將會失效，開啟它的人會看到提示。你需要把新連結重新傳出去。",
       "resetConfirm": "確認重設",
       "customLink": {
-        "title": "自訂連結",
         "label": "自訂連結",
         "guessable": "任何人都猜得到自訂連結；隨機連結仍只有你分享過的人才知道。",
         "save": "儲存",
@@ -1018,6 +1004,7 @@
     "cancelledTitle": "這個活動已取消",
     "cancelled": "主辦人已經取消了活動，不需要再回覆。",
     "addToCalendar": "加入行事曆",
+    "calendarFile": "Apple 行事曆或其他 App",
     "googleCalendar": "Google 日曆",
     "outlook": "Outlook",
     "followCalendar": "也可以讓行事曆跟隨這場活動，計畫有變時會自動更新：<app>用行事曆 App 訂閱</app>，或<google>用 Google 日曆訂閱</google>。",
@@ -1385,8 +1372,6 @@
     "more": "更多",
     "toolbar": "設計邀請",
     "settings": "設定",
-    "settingsIntro": "賓客看不到的一切都在這裡。預設值已經可用，不開啟也能直接發布。",
-    "emailsAndComments": "電郵和留言",
     "titleLabel": "活動標題",
     "titlePlaceholder": "未命名活動",
     "when": "時間",
@@ -1464,7 +1449,7 @@
       "audienceAlways": "所有持有連結的人",
       "audienceAfterReply": "已回覆的賓客",
       "audienceHint": "主辦人永遠都能看到完整名單。",
-      "letterHint": "你親自邀請的賓客，會讀到你在「專屬邀請」頁面上寫給他們的信。",
+      "letterHint": "你親自邀請的賓客，會讀到你在「邀請賓客」或「賓客」頁寫給他們的信。",
       "albumHint": "關閉後，賓客看不到相簿，也無法新增內容。相簿裡的內容不會被刪除。",
       "commentsHint": "關閉後，賓客看不到留言，也無法發表留言。",
       "countdownHint": "開啟後，倒數不再顯示在「時間」下，而是單獨成為一個區塊。",
@@ -1502,7 +1487,7 @@
         "guestsAlways": "誰會來，所有持有連結的人都能看到。",
         "guestsAfterReply": "誰會來，已回覆的賓客能看到。",
         "bring": "賓客可以帶的東西，以及誰來帶。",
-        "announcements": "你在「公告」中發出的內容會顯示在這裡。",
+        "announcements": "你發出的動態會顯示在這裡。",
         "comments": "已回覆的賓客在這裡交流。",
         "album": "活動的照片和影片，從活動開始時起。",
         "countdown": "距活動開始的倒數，依每位賓客自己的時間顯示。",
@@ -1511,6 +1496,7 @@
       },
       "errors": {
         "unreadable": "無法讀取這項變更，請再試一次。",
+        "changedMeanwhile": "這個頁面開啟期間，這一項已被更改。請重新載入查看。",
         "unknownSection": "這個區塊已不在頁面上。請重新載入以查看目前的頁面。",
         "notOffered": "這個區塊不能這樣變更。",
         "tooManySections": "一個頁面最多可有 10 個備註和連結區塊。",
@@ -1551,14 +1537,6 @@
     }
   },
   "Guests": {
-    "title": "賓客名單",
-    "backToEvent": "返回活動",
-    "headcount": "{count, plural, =0 {還沒有人確定要來} other {預計 # 人}}",
-    "headcountOf": "預計 {count, plural, other {# 人}}（共 {capacity, plural, other {# 個名額}}）",
-    "counts": "{going} 人參加 · {maybe} 人待定 · {declined} 人無法參加",
-    "waitlistedCount": "{count} 人候補",
-    "pendingCount": "{count} 人等待核准",
-    "empty": "還沒有人回覆。分享活動連結後，賓客會出現在這裡。",
     "group": {
       "pending": "等待核准",
       "going": "參加",
@@ -1567,11 +1545,6 @@
       "cant": "無法參加",
       "declined": "已婉拒",
       "invited": "已邀請"
-    },
-    "nobody": "目前沒有。",
-    "invited": {
-      "opened": "已開啟",
-      "notOpened": "未開啟"
     },
     "bringing": "同伴：{names}",
     "plusOnes": "{count, plural, other {# 位同伴}}",
@@ -1599,9 +1572,7 @@
     "removeText": "對方的回覆、留言，以及加入的所有照片和影片都會被刪除，修改連結也會失效。這個動作無法復原。",
     "cancel": "取消",
     "confirmRemove": "移除賓客",
-    "live": "賓客回覆時，這份名單會自動更新。",
     "export": {
-      "download": "下載為試算表",
       "plusOneNames": "同伴姓名",
       "replied": "回覆時間"
     },
@@ -1638,9 +1609,6 @@
     "close": "返回活動"
   },
   "Invites": {
-    "title": "專屬邀請",
-    "backToEvent": "返回活動",
-    "explainer": "每位賓客都有一個專屬邀請連結：開啟後會自動填好名字；你留了電子郵件或電話號碼的，活動需要填寫時也會一併填好。對方的回覆會和這個連結綁定，之後這個連結就是對方的修改連結。你可以複製或分享每個連結；如果本站能寄送電子郵件，也可以把連結連同邀請一起用郵件寄給對方。",
     "inviteOnlyBanner": "已開啟「僅限受邀者」：只有名單上的人才能開啟邀請。",
     "inviteOnlyNoMail": "本站無法寄送電子郵件，所以只有名單上沒留電子郵件的人才能開啟邀請。",
     "inviteOnlySettings": "在活動設定中變更",
@@ -1674,13 +1642,11 @@
       "make": "{count, plural, =0 {產生連結} other {產生 # 個連結}}"
     },
     "full": "這個活動已有 {max} 個專屬邀請，已達上限。要產生新的，請先刪除一個。",
-    "empty": "還沒有專屬邀請。",
     "saveLetter": "儲存信件",
     "letterSaved": "信件已儲存。",
     "state": {
       "notOpened": "未開啟",
-      "opened": "已開啟",
-      "replied": "已回覆 · {status}"
+      "opened": "已開啟"
     },
     "status": {
       "going": "參加",
@@ -1701,7 +1667,6 @@
     "sentCount": "{count, plural, =0 {有電子郵件的賓客都已經收到邀請了。} other {已寄出 # 份邀請。}}",
     "sendWhenPublished": "活動發布後才能用郵件寄送邀請。",
     "stopped": "已停止接收郵件",
-    "delete": "刪除",
     "deleteLabel": "刪除給 {name} 的專屬邀請",
     "deleteTitle": "要刪除給 {name} 的專屬邀請嗎？",
     "deleteText": "連結會失效。透過它送出的回覆會保留在賓客名單上。",
@@ -1752,12 +1717,11 @@
     "kept": "{date} 保存自 {site}。"
   },
   "Announcements": {
-    "title": "公告",
-    "backToEvent": "返回活動",
-    "explainer": "任何開啟活動連結的人都能在頁面上看到公告。郵件只會寄給你選取、而且留下了電子郵件的賓客。",
+    "title": "動態",
+    "explainer": "任何開啟活動連結的人都能在頁面上看到動態。郵件只會寄給你選取、而且留下了電子郵件的賓客。",
     "askEmailHint": "只有你在回覆表單中請賓客留下電子郵件，賓客才會收到郵件。",
-    "noMail": "本站無法寄送電子郵件，所以公告只會顯示在活動頁面上。",
-    "message": "公告內容",
+    "noMail": "本站無法寄送電子郵件，所以動態只會顯示在活動頁面上。",
+    "message": "動態內容",
     "remind": "立即寄送提醒",
     "reminderDraft": "提醒一下：「{title}」快到了。\n\n時間：{when}{located, select, yes {\n地點：{location}} other {}}\n\n活動頁面：\n{url}",
     "audience": "郵件寄給哪些賓客",
@@ -1772,24 +1736,24 @@
     "postedNoMail": "已發布到活動頁面。沒有寄出郵件。",
     "sentTo": "寄送對象：{audience}",
     "delete": "刪除",
-    "deleteLabel": "刪除 {time} 發布的公告",
-    "deleteTitle": "要刪除這則公告嗎？",
+    "deleteLabel": "刪除 {time} 發布的動態",
+    "deleteTitle": "要刪除這則動態嗎？",
     "deleteText": "它會從活動頁面上移除。已經收到郵件的賓客仍會保留那封郵件。",
     "deleteConfirm": "確認刪除",
     "keep": "算了",
     "errors": {
       "notFound": "這個活動已經不存在了。",
-      "bodyRequired": "請先寫下公告內容。",
-      "bodyTooLong": "公告太長了，請控制在 2000 字以內。",
+      "bodyRequired": "請先寫下動態內容。",
+      "bodyTooLong": "動態太長了，請控制在 2000 字以內。",
       "audienceRequired": "請選擇要寄郵件給哪些賓客。",
       "audienceInvalid": "請選擇「參加」、「待定」或「無法參加」。",
-      "tooMany": "一個活動最多只能有 10 則公告。刪除一則後才能再發布。",
+      "tooMany": "一個活動最多只能有 10 則動態。刪除一則後才能再發布。",
       "tooFast": "操作太頻繁了，請稍後再試。"
     }
   },
   "Hosts": {
     "title": "主辦人",
-    "backToEvent": "返回活動",
+    "backToSettings": "返回設定",
     "explainer": "共同主辦人和你一起管理這個活動。除了刪除活動和變更共同主辦人，你能做的事他們都能做。",
     "host": "主辦人",
     "coHost": "共同主辦人",
@@ -2149,5 +2113,220 @@
     "noVotes": "{award}：沒有人投票。",
     "more": "{count, plural, other {另外 # 個獎項}}",
     "moreAwards": "{count, plural, other {另外還有 # 個獎項。}}"
+  },
+  "Workspace": {
+    "frame": {
+      "untitled": "未命名的活動",
+      "voting": "賓客正在投票選日期",
+      "noDate": "還沒有日期",
+      "draft": "草稿",
+      "cancelled": "已取消",
+      "coHost": "共同主辦人",
+      "preview": "預覽",
+      "continue": "繼續製作邀請",
+      "edit": "編輯邀請",
+      "update": "發布動態",
+      "invite": "邀請賓客"
+    },
+    "tabs": {
+      "label": "這個活動",
+      "overview": "總覽",
+      "people": "賓客",
+      "updates": "動態",
+      "album": "相簿",
+      "settings": "設定"
+    },
+    "shows": {
+      "all": "全部",
+      "pending": "待核准",
+      "going": "參加",
+      "waitlisted": "候補名單",
+      "maybe": "待定",
+      "noReply": "未回覆",
+      "cant": "無法參加",
+      "declined": "已婉拒"
+    },
+    "overview": {
+      "emptyTitle": "還沒有人回覆",
+      "emptyText": "收到的回覆會顯示在這裡。",
+      "coming": "誰會來",
+      "saidGoing": "誰回覆會來",
+      "people": "{count, plural, other {人預計參加}}",
+      "placesLeft": "{left, plural, =0 {{capacity} 個名額已滿} other {還剩 # 個名額，共 {capacity} 個}}",
+      "latest": "最新回覆",
+      "everyone": "查看所有人",
+      "plan": "活動安排",
+      "changePlan": "更改安排",
+      "planChanged": "安排有變",
+      "pickDate": "查看投票並選定日期",
+      "when": "時間",
+      "noDate": "還沒有日期",
+      "votes": "賓客正在投票選日期：{count, plural, =0 {還沒有人投票} other {已有 # 人投票}}",
+      "votesFor": "{option}：{count} 人可以，{maybe} 人勉強可以",
+      "where": "地點",
+      "noPlace": "還沒有地點",
+      "whoOpens": "誰能開啟",
+      "anyone": "任何有連結的人",
+      "onlyInvited": "只有你邀請的人",
+      "opened": "開啟次數",
+      "openedTimes": "{count, plural, other {# 次}}",
+      "answers": "問題的回答",
+      "answersHint": "來自會參加的賓客。",
+      "yes": "是",
+      "no": "否",
+      "moreAnswers": "{count, plural, other {還有 # 個回答}}",
+      "albumHolds": "{photos, plural, other {# 張照片}}和 {videos, plural, other {# 部影片}}",
+      "seeAlbum": "查看相簿",
+      "manageAlbum": "相簿設定",
+      "keep": "留住這一天"
+    },
+    "people": {
+      "filters": "顯示",
+      "search": "搜尋姓名、電子郵件和電話號碼",
+      "find": "搜尋",
+      "sort": {
+        "latest": "最新在前",
+        "name": "依姓名"
+      },
+      "party": "{count, plural, other {# 人}}",
+      "position": "第 {position} 位",
+      "more": "顯示更多（{shown} / {count}）",
+      "live": "這份名單會自動更新。",
+      "download": "下載名單",
+      "empty": "這裡還沒有人。你邀請的人和所有回覆的人都會顯示在這裡。",
+      "nobody": "沒有人。",
+      "notFound": "這裡沒有人符合「{q}」。",
+      "close": "關閉",
+      "invite": "對方的邀請",
+      "byEmail": "對方透過活動連結回覆，用的是你邀請的那個電子郵件。",
+      "deleteInvite": "刪除邀請",
+      "sendWhenPublished": "活動發布期間可以用電子郵件寄送邀請。",
+      "approveAll": "全部核准（{count}）",
+      "approveAllTitle": "核准 {count, plural, other {# 則回覆}}？",
+      "approveAllText": "正在等待的所有人會按回覆的先後列入賓客名單。",
+      "approveAllCapacity": "他們會按回覆的先後列入賓客名單。{capacity} 個名額滿了以後，其餘的人進入候補名單。",
+      "approveAllMail": "留了電子郵件的賓客會收到郵件通知。",
+      "approveAllConfirm": "全部核准",
+      "notNow": "暫不",
+      "approvedAll": "{count, plural, =0 {沒有人在等待。} other {已核准 # 則回覆。}}"
+    },
+    "settings": {
+      "who": "誰能來",
+      "ask": "賓客告訴你什麼",
+      "see": "賓客看到什麼",
+      "emails": "郵件",
+      "means": "對賓客來說",
+      "whoOpens": "誰能開啟邀請",
+      "anyone": "任何有連結的人",
+      "anyoneHint": "你可以隨意轉傳連結。",
+      "invited": "只有你邀請的人",
+      "guestList": "誰能看到有誰參加",
+      "listAlways": "所有有連結的人",
+      "listAfterReply": "已回覆的賓客",
+      "listHidden": "只有主辦人",
+      "comments": "留言",
+      "commentsHint": "已回覆的賓客可以在活動頁面上留言。",
+      "toGuests": "寄給賓客",
+      "toHosts": "寄給主辦人",
+      "noMail": "本站無法寄送電子郵件，所以下面這些都不會寄出。",
+      "reachNobody": "賓客收不到這些郵件：回覆時沒有請他們留下電子郵件。",
+      "askForEmail": "請賓客留下電子郵件（選填）",
+      "hostsHint": "除了刪除活動和管理主辦人，共同主辦人可以做這裡的一切。",
+      "manageHosts": "管理主辦人",
+      "event": "整個活動"
+    },
+    "kinds": {
+      "legend": "最接近的活動類型",
+      "party": {
+        "name": "開放聚會",
+        "hint": "任何有連結的人都能來，每人可帶一位同伴。電子郵件選填。",
+        "hintNoMail": "任何有連結的人都能來，每人可帶一位同伴。"
+      },
+      "dinner": {
+        "name": "正式晚餐",
+        "hint": "12 個名額，每位賓客由你核准。每人可帶一位同伴，須寫名字。會詢問電子郵件和飲食需求。",
+        "hintNoMail": "12 個名額，每位賓客由你核准。每人可帶一位同伴，須寫名字。會詢問飲食需求。"
+      },
+      "celebration": {
+        "name": "私人慶祝",
+        "hint": "只有你邀請的人。每人可帶一位同伴，須寫名字。電子郵件選填。",
+        "hintNoMail": "只有你邀請的人。每人可帶一位同伴，須寫名字。"
+      },
+      "dietary": "有什麼飲食需求嗎？"
+    },
+    "publish": {
+      "title": "發布",
+      "heading": "「{title}」要怎麼辦？",
+      "intro": "選最接近的一種。現在或以後都可以隨時更改。",
+      "publish": "發布",
+      "after": "發布不會寄送任何內容。接下來由你選擇邀請誰。",
+      "back": "返回邀請"
+    },
+    "invite": {
+      "published": "「{title}」已發布",
+      "draft": "你可以現在就準備名單。發布以後，連結才能開啟。",
+      "share": "分享連結",
+      "shareAnyone": "任何有這個連結的人都能開啟邀請並回覆。",
+      "shareInvited": "只有邀請名單上的人能用，他們要用驗證碼確認電子郵件。",
+      "shareInvitedNoMail": "本站無法寄送驗證碼，所以只有已經用個人連結開啟過邀請的裝置才能用這個連結。",
+      "byName": "依姓名邀請",
+      "byNameHint": "每個人都有自己的連結，資料已經填好。加入後不會寄送任何內容，直到你按下送出。",
+      "byNameHintNoMail": "每個人都有自己的連結，資料已經填好。請從「賓客」頁複製連結，自己傳給對方。",
+      "seePeople": "{count, plural, other {在「賓客」頁查看未回覆的 # 人}}",
+      "again": "邀請以前活動的賓客"
+    },
+    "album": {
+      "intro": "賓客在活動頁面上加入照片和影片，你也在那裡核准和刪除。",
+      "off": "相簿已關閉",
+      "offText": "賓客在邀請上看不到相簿。裡面的內容會保留。",
+      "switchOn": "開啟相簿",
+      "notOpen": "相簿會在活動開始時開放。",
+      "wall": "照片牆",
+      "who": "誰能看到",
+      "details": "影片和照片資訊",
+      "detailsNoVideos": "照片資訊",
+      "videosOn": "賓客可以加入影片",
+      "videosOff": "只有照片"
+    },
+    "summary": {
+      "onlyInvited": "只有你邀請的人能開啟邀請。",
+      "anyone": "任何有連結的人都能開啟邀請並回覆。",
+      "places": "{count, plural, other {共有 # 個名額。滿了以後，賓客進入候補名單。}}",
+      "alone": "賓客不能帶同伴。",
+      "plusOnes": "{count, plural, other {每位賓客最多可帶 # 位同伴。}}",
+      "plusOnesNamed": "{count, plural, other {每位賓客最多可帶 # 位同伴，並要寫下名字。}}",
+      "approval": "每位賓客經你核准後才會列入名單。",
+      "emailRequired": "賓客必須留下電子郵件。",
+      "emailOptional": "會請賓客留下電子郵件，也可以不留。",
+      "reminders": "留了電子郵件的賓客會在活動前收到提醒。",
+      "noReminders": "沒有人會收到提醒，因為沒有請賓客留下電子郵件。",
+      "listAlways": "所有開啟邀請的人都能看到有誰參加。",
+      "listAfterReply": "賓客回覆以後就能看到有誰參加。",
+      "listHidden": "只有主辦人能看到有誰參加。"
+    },
+    "answers": {
+      "anyone": "任何有連結的人",
+      "onlyInvited": "只有你邀請的人",
+      "places": "{count, plural, other {# 個名額}}",
+      "noLimit": "不限人數",
+      "plusOnes": "{count, plural, =0 {不能帶同伴} other {每人最多帶 # 位同伴}}",
+      "approval": "每位賓客由你核准",
+      "emailRequired": "電子郵件必填",
+      "emailOptional": "電子郵件選填",
+      "noEmail": "不詢問電子郵件",
+      "phone": "電話號碼",
+      "questions": "{count, plural, other {# 個問題}}",
+      "bring": "{count, plural, other {# 樣可帶的東西}}",
+      "listAlways": "所有人都能看到有誰參加",
+      "listAfterReply": "回覆後可看到有誰參加",
+      "listHidden": "只有主辦人看到有誰參加",
+      "comments": "可以留言",
+      "noComments": "不能留言",
+      "reminders": "會提醒賓客",
+      "noReminders": "不提醒賓客",
+      "reachNobody": "沒有詢問電子郵件，賓客收不到",
+      "noMail": "本站無法寄送電子郵件",
+      "youAreTold": "每次有人回覆都會通知你"
+    }
   }
 }

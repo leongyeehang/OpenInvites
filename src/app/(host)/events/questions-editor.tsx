@@ -19,7 +19,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { FieldDescription, FieldLegend, FieldSet } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
-import { choicesFrom, MAX_QUESTIONS, QUESTION_TYPES, type QuestionDraft } from "@/questions/question";
+import { choicesFrom, MAX_QUESTIONS, QUESTION_TYPES, withSavedIds, type QuestionDraft } from "@/questions/question";
 
 const TYPE_LABELS = { text: "questionText", choice: "questionChoice", multiple: "questionMultiple", yesNo: "questionYesNo" } as const;
 
@@ -34,6 +34,14 @@ export function QuestionsEditor({
 }) {
   const t = useTranslations("Events.form");
   const [drafts, setDrafts] = useState(questions);
+  // A question added here is given its id as it is saved, which the page then brings back. It is kept
+  // from then on, so that the next save changes the question rather than replacing it and losing
+  // what guests have answered meanwhile.
+  const [seen, setSeen] = useState(questions);
+  if (questions !== seen) {
+    setSeen(questions);
+    setDrafts(withSavedIds(drafts, questions));
+  }
 
   const change = (at: number, patch: Partial<QuestionDraft>) =>
     setDrafts(drafts.map((draft, index) => (index === at ? { ...draft, ...patch } : draft)));

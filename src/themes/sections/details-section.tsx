@@ -14,7 +14,7 @@ import type { SectionPage } from "./drawings";
 
 // The details (M4 spec, "The guest page"): When, Where and About as one frosted list, each row
 // with its icon, and under each what the guest's own device adds: their clock and the countdown,
-// their maps app, their calendar. While guests vote on the date (M4 ticket 09), the When row holds
+// their maps app; then their calendar, once they know when and where. While guests vote on the date (M4 ticket 09), the When row holds
 // the candidates and the way into the vote. Always on, whatever the arrangement (M8 spec).
 type Details = { event: EventWithHost; locale: string } & SectionPage["details"];
 
@@ -26,7 +26,6 @@ async function DetailRows({ event, locale, underWhen, underWhere, calendar, poll
         <DetailRow icon={Clock} label={t("when")}>
           <p className="text-base leading-snug font-medium">{formatWhen(event, locale)}</p>
           {underWhen}
-          {calendar && <div className="mt-3">{calendar}</div>}
         </DetailRow>
       ) : (
         poll && (
@@ -41,6 +40,7 @@ async function DetailRows({ event, locale, underWhen, underWhere, calendar, poll
           {underWhere}
         </DetailRow>
       )}
+      {isDated(event) && calendar && <div className="p-4">{calendar}</div>}
       {event.descriptionRich.blocks.length > 0 && (
         <DetailRow icon={AlignLeft} label={t("about")} slot="description">
           <RichTextView doc={event.descriptionRich} className="leading-relaxed text-theme-text-muted" />

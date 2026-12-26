@@ -88,7 +88,7 @@ type Warned = Pick<Event, "id" | "title" | "locale" | "startsAt" | "endsAt" | "a
 
 // One email to each host of a marked event, owner and co-hosts, in the language the event was last
 // saved in: its title, the day it will be deleted (in its own zone), the instance's period, that
-// Duplicate keeps its details, and its manage page. The hosts are read in the sweep's transaction.
+// Duplicate keeps its details, and its Overview. The hosts are read in the sweep's transaction.
 async function warnings(found: Warned, retentionDays: number, floorDays: number, db: Db): Promise<QueuedMail[]> {
   const t = await translatorFor(found.locale);
   const values = {

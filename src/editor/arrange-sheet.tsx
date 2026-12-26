@@ -52,7 +52,7 @@ import { StyleGlyph } from "./style-glyphs";
 // the invitation opens the sheet at its own row (`openSection`, editor/status.tsx). Every press
 // shows here at once and is saved through one action, which applies it under the event's row lock;
 // a refusal puts the list and the switches back as they were. A heading is sent once the host has
-// stopped typing, as the Settings sheet sends a capacity. The poster, title, host line and reply
+// stopped typing, as Settings sends a capacity. The poster, title, host line and reply
 // buttons are fixed and are not rows; the Countdown is a row like the rest (ticket 28). At the foot,
 // Add a section adds a Note or Links, plain or headed by a suggestion, after the open row or at
 // the end, and opens its own sheet; a Note's or Links' open row edits it there, or removes it once
@@ -64,7 +64,7 @@ type Arranged = { arrangement: Arrangement; switches: Switches };
 // The hint under a row's name, which also describes its switch.
 const HINTS = { letter: "letterHint", comments: "commentsHint", album: "albumHint", countdown: "countdownHint", bring: "bringHint" } as const;
 
-// A heading is sent this long after the host's last key, as the Settings sheet sends a capacity.
+// A heading is sent this long after the host's last key, as Settings sends a capacity.
 const DEBOUNCE = 600;
 
 // The host's own sections, which they write, edit and remove.

@@ -1,6 +1,6 @@
 import sharp from "sharp";
 import { expectHoverEdgeStandsOut, expectMarkStandsOut, expectRingStandsOut, worstContrast } from "./contrast";
-import { closeDesign, createDraft, createPublished, editSettings, openDesign, openMore, pickDesign, publishInEditor } from "./events";
+import { closeDesign, createDraft, createPublished, editSettings, home, openDesign, openMore, pickDesign, publishInEditor } from "./events";
 import { hostWithShelves } from "./dashboard";
 import { latestMailTo, mailCountTo, newHost, OPERATOR, PASSWORD, signIn, signUp, signUpVerified } from "./hosts";
 import { tabTo } from "./focus";
@@ -25,7 +25,7 @@ import { clientAddress, expect, expectNotFoundAsSent, test, type Browser, type L
 test.use({ contextOptions: { reducedMotion: "no-preference" } });
 
 const STOP_LINK = /https?:\/\/\S+\/m\/[A-Za-z0-9]{24}/;
-const INVITE_ONLY = "Invite-only: only people on the invite list can open the invitation";
+const INVITE_ONLY = "Only people you invite";
 const DISCO = "disco-ball-copy";
 const CAKE = "birthday-cake-copy";
 
@@ -114,14 +114,14 @@ test("a guest's notice pages wear the site's poster, never the event's", async (
 
   // The locked page, to a device that is not in once the event is invite-only.
   await host.page.goto(editor);
-  await editSettings(host.page, (sheet) => sheet.getByRole("group", { name: "Guests", exact: true }).getByLabel(INVITE_ONLY, { exact: true }).check());
+  await editSettings(host.page, (sheet) => sheet.getByLabel(INVITE_ONLY, { exact: true }).check());
   await visitor.goto(host.link);
   await expect(visitor.getByRole("heading", { level: 1, name: "A private invitation" })).toBeVisible();
   await expectSiteLook(visitor, SITE_POSTERS.guest);
   await expectNoDisco(visitor);
 
   // The link the host has reset.
-  await host.page.goto(`${editor}/share`);
+  await host.page.goto(`${home(editor)}/settings`);
   await host.page.getByRole("button", { name: "Reset the link" }).click();
   await host.page.getByRole("button", { name: "Reset it" }).click();
   await expect(host.page.getByText(host.link, { exact: true })).toHaveCount(0, { timeout: 15_000 });
@@ -205,10 +205,9 @@ test("the signed-out screens wear one poster of the site's, the same on every vi
   await expect(page).toHaveURL(/\/$/);
 });
 
-// From the editor's More, as co-hosts.spec.ts makes one: the hosts page's co-host link, shown once.
+// As co-hosts.spec.ts makes one: the hosts page's co-host link, shown once.
 async function makeCoHostLink(owner: Page): Promise<string> {
-  await openMore(owner);
-  await owner.getByRole("link", { name: "Hosts", exact: true }).click();
+  await owner.goto(`${home(owner)}/hosts`);
   await expect(owner.getByRole("heading", { name: "Hosts", level: 1 })).toBeVisible();
   await owner.getByRole("button", { name: "Make a co-host link" }).click();
   const link = owner.getByRole("textbox", { name: "Co-host link" });
@@ -415,29 +414,29 @@ for (const [poster, copy, tone] of [
     expect(await buttonWordsContrast(signOut), `Sign out, hovered, on ${poster}`).toBeGreaterThanOrEqual(4.5);
 
     // The event's guest list, on the event's own poster: one frame, and a guest's row on glass.
-    await page.goto(`${editor}/guests`);
-    await expect(page.getByRole("heading", { level: 1, name: "Guest list" })).toBeVisible();
+    await page.goto(`${home(editor)}/people`);
+    await expect(page.getByRole("heading", { level: 1, name: "People" })).toBeVisible();
     await expectSiteLook(page, copy);
     await expect(page.getByRole("banner")).toHaveCount(1);
     await expect(page.getByRole("main")).toHaveCount(1);
     await expect(page.getByRole("contentinfo")).toHaveCount(1);
     await backdropPainted(page);
-    await read(page.getByRole("heading", { level: 1, name: "Guest list" }), "the guest list's title");
-    await read(page.getByRole("region", { name: /^Going/ }).getByText("Priya Nair", { exact: true }), "a guest's row");
+    await read(page.getByRole("heading", { level: 1, name: "People" }), "the guest list's title");
+    await read(page.locator('[data-slot="people"]').getByText("Priya Nair", { exact: true }), "a guest's row");
     await host.context.close();
   });
 }
 
-// The five pages where a host manages one event, each by the heading it opens with (ticket 21).
+// The pages where a host manages one event, each by the heading it opens with (ticket 21).
 const EVENT_PAGES = [
-  ["guests", "Guest list"],
-  ["invites", "Invites"],
-  ["share", "Share this event"],
+  ["people", "People"],
+  ["invite", "Invite people"],
+  ["updates", "Updates"],
+  ["settings", "Settings"],
   ["hosts", "Hosts"],
-  ["announcements", "Announcements"],
 ] as const;
 
-test("an event's pages wear its poster, still, with its title font", async ({ browser, request }) => {
+test("an event's pages wear its poster across the top, still, its title in its own font", async ({ browser, request }) => {
   test.slow();
   const host = await createPublished(browser, request, "site-look-event-pages", { title: "Ada’s disco", start: "2027-03-06T19:00" });
   // Disco's look brings sparkles, which the event page draws and these pages do not, and Syne.
@@ -445,7 +444,7 @@ test("an event's pages wear its poster, still, with its title font", async ({ br
   const editor = host.page.url();
   const page = host.page;
   for (const [path, heading] of EVENT_PAGES) {
-    await page.goto(`${editor}/${path}`);
+    await page.goto(`${home(editor)}/${path}`);
     const title = page.getByRole("heading", { level: 1, name: heading });
     await expect(title).toBeVisible();
     await expectSiteLook(page, DISCO);
@@ -453,7 +452,9 @@ test("an event's pages wear its poster, still, with its title font", async ({ br
     await expect(page.getByRole("main")).toHaveCount(1);
     // Its picture, its scrim and its fade: no effect is drawn.
     await expect(page.locator('[data-slot="backdrop"] > *'), `${path}'s backdrop`).toHaveCount(3);
-    expect(await title.evaluate((element) => getComputedStyle(element).fontFamily), `${path}'s title face`).toMatch(/Syne/);
+    const eventTitle = page.locator('[data-slot="event-title"]');
+    await expect(eventTitle).toHaveText("Ada’s disco");
+    expect(await eventTitle.evaluate((element) => getComputedStyle(element).fontFamily), `${path}'s title face`).toMatch(/Syne/);
   }
   await host.context.close();
 });
@@ -467,8 +468,8 @@ test("the dashboard keeps the host's poster beside an event's own", async ({ bro
   await pickDesign(host.page, "Poster", "Poster", "Disco", "Gallery");
   const later = host.page.url();
 
-  await host.page.goto(`${later}/guests`);
-  await expect(host.page.getByRole("heading", { level: 1, name: "Guest list" })).toBeVisible();
+  await host.page.goto(`${home(later)}/people`);
+  await expect(host.page.getByRole("heading", { level: 1, name: "People" })).toBeVisible();
   await expectSiteLook(host.page, DISCO);
   await host.page.goto("/dashboard");
   await expect(host.page.getByRole("heading", { level: 1, name: "Your events" })).toBeVisible();
@@ -480,9 +481,9 @@ test("a colour poster's blobs stand still", async ({ browser, request }) => {
   const host = await createPublished(browser, request, "site-look-colour", { title: "Ada’s dusk", start: "2027-03-06T19:00" });
   await pickDesign(host.page, "Poster", "Colours", "Dusk", "Colour");
   const page = host.page;
-  await page.goto(`${page.url()}/share`);
-  await expect(page.getByRole("heading", { level: 1, name: "Share this event" })).toBeVisible();
-  await expect(page.locator(".site-page")).toHaveCount(1);
+  await page.goto(`${home(page.url())}/invite`);
+  await expect(page.getByRole("heading", { level: 1, name: "Invite people" })).toBeVisible();
+  await expect(page.locator('[data-slot="event-band"]')).toHaveCount(1);
   await expect(page.locator('[data-slot="backdrop"] [style*="linear-gradient"]')).toHaveCount(1);
   await expect
     .poll(() => page.evaluate(() => document.getAnimations().map((animation) => animation.constructor.name)), { message: "what moves" })
@@ -514,19 +515,22 @@ test("a guest list reads on a busy picture in both tones", async ({ browser, req
   for (const tone of ["light", "dark"] as const) {
     await page.goto(editor);
     await pickDesign(page, "Theme", "Page", tone === "light" ? "Dark" : "Light");
-    await page.goto(`${editor}/guests`);
-    const title = page.getByRole("heading", { level: 1, name: "Guest list" });
+    await page.goto(`${home(editor)}/people`);
+    const title = page.getByRole("heading", { level: 1, name: "People" });
     await expect(title).toBeVisible();
     await expect(page.locator('[data-slot="backdrop"] [style*="/uploads/"]')).toHaveCount(1);
-    await expect(page.locator(".site-page")).toHaveAttribute("data-tone", tone);
+    const band = page.locator('[data-slot="event-band"]');
+    await expect(band).toHaveAttribute("data-tone", tone);
     await backdropPainted(page);
-    const going = page.getByRole("region", { name: /^Going/ });
+    const row = page.locator('[data-slot="people"]').getByRole("link").first();
     const read = async (text: Locator, what: string) => expect(await worstContrast(text), `${what}, under ${tone} text`).toBeGreaterThanOrEqual(4.5);
+    await read(band.getByText("Ada’s stripes", { exact: true }), "the event's title");
+    await read(band.getByText(/March 6, 2027/), "when it is");
     await read(title, "the title");
-    await read(going.getByText("Priya Nair", { exact: true }), "the guest's name");
-    await read(going.getByText(/^Replied /), "the reply's time");
-    await expectRingStandsOut(page, page.getByRole("link", { name: "Back to the event" }));
-    await expectRingStandsOut(page, going.getByRole("button").first());
+    await read(row.getByText("Priya Nair", { exact: true }), "the guest's name");
+    await read(row.locator(".text-muted-foreground").first(), "the reply's time");
+    await expectRingStandsOut(page, page.getByRole("link", { name: "Preview", exact: true }));
+    await expectRingStandsOut(page, page.getByRole("navigation", { name: "Show" }).getByRole("link").first());
   }
   await host.context.close();
 });
@@ -535,8 +539,8 @@ test("an event deleted while its guests page is open", async ({ browser, request
   const host = await createPublished(browser, request, "site-look-deleted", { title: "Ada’s birthday", start: "2027-03-06T19:00" });
   const editor = host.page.url();
   const guests = await host.context.newPage();
-  await guests.goto(`${editor}/guests`);
-  await expect(guests.getByRole("heading", { level: 1, name: "Guest list" })).toBeVisible();
+  await guests.goto(`${home(editor)}/people`);
+  await expect(guests.getByRole("heading", { level: 1, name: "People" })).toBeVisible();
 
   // In the editor's tab, the event is deleted.
   await openMore(host.page);
@@ -545,7 +549,7 @@ test("an event deleted while its guests page is open", async ({ browser, request
   await expect(host.page).toHaveURL(/\/dashboard$/, { timeout: 15_000 });
 
   // The open page goes on to Invites as a link does, within the frame it is drawn in.
-  await guests.evaluate((to) => (window as unknown as { next: { router: { push: (href: string) => void } } }).next.router.push(to), `${new URL(editor).pathname}/invites`);
+  await guests.evaluate((to) => (window as unknown as { next: { router: { push: (href: string) => void } } }).next.router.push(to), `${home(new URL(editor).pathname)}/invite`);
   await expect(guests.getByRole("heading", { level: 1, name: "Page not found" })).toBeVisible({ timeout: 15_000 });
   await expect(guests.locator('[data-slot="backdrop"]')).toHaveCount(1);
   await expect(guests.getByRole("contentinfo")).toHaveCount(1);
@@ -558,14 +562,14 @@ test("a poster changed in the editor shows on the guests page at once", async ({
   const page = host.page;
   await pickDesign(page, "Poster", "Poster", "Disco", "Gallery");
   const editor = page.url();
-  await page.goto(`${editor}/guests`);
+  await page.goto(`${home(editor)}/people`);
   await expectSiteLook(page, DISCO);
 
   // Back in the editor, another poster, and on to Guests by the editor's own link, with no reload.
   await page.goto(editor);
   await pickDesign(page, "Poster", "Poster", "Cake", "Gallery");
-  await (await openMore(page)).getByRole("link", { name: "Guest list", exact: true }).click();
-  await expect(page.getByRole("heading", { level: 1, name: "Guest list" })).toBeVisible();
+  await (await openMore(page)).getByRole("link", { name: "People", exact: true }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "People" })).toBeVisible();
   await expectSiteLook(page, CAKE);
   await host.context.close();
 });
@@ -611,8 +615,8 @@ test("a host's pick dresses their own pages and not an event's", async ({ browse
   await expectOwnPagesWear(page, AURORA);
 
   // The event's own pages keep the event's poster.
-  await page.goto(`${editor}/guests`);
-  await expect(page.getByRole("heading", { level: 1, name: "Guest list" })).toBeVisible();
+  await page.goto(`${home(editor)}/people`);
+  await expect(page.getByRole("heading", { level: 1, name: "People" })).toBeVisible();
   await expectSiteLook(page, DISCO);
 
   await page.goto("/account");
@@ -728,17 +732,17 @@ for (const [poster, copy, tone] of [
 }
 
 // Ticket 21's review: the invite-only notice on an event's Invites page, its title in the attention
-// ink on strong glass, reads on an event whose Theme takes light text.
+// ink on strong glass, reads on the panels under a poster that takes light text.
 test("the invite-only notice reads under light text", async ({ browser, request }) => {
   test.slow();
   const host = await createPublished(browser, request, "site-look-invite-only", { title: "Ada’s disco", start: "2027-03-06T19:00" });
   await pickDesign(host.page, "Poster", "Poster", "Disco", "Gallery");
   const editor = host.page.url();
-  await editSettings(host.page, (sheet) => sheet.getByRole("group", { name: "Guests", exact: true }).getByLabel(INVITE_ONLY, { exact: true }).check());
+  await editSettings(host.page, (sheet) => sheet.getByLabel(INVITE_ONLY, { exact: true }).check());
   const page = host.page;
-  await page.goto(`${editor}/invites`);
+  await page.goto(`${home(editor)}/invite`);
   await expectSiteLook(page, DISCO);
-  await expect(page.locator(".site-page")).toHaveAttribute("data-tone", "light");
+  await expect(page.locator('[data-slot="event-band"]')).toHaveAttribute("data-tone", "light");
   await backdropPainted(page);
   const notice = page.getByText("Invite-only is on: only these people can open the invitation.");
   expect(await worstContrast(notice), "the invite-only notice").toBeGreaterThanOrEqual(4.5);
@@ -787,19 +791,19 @@ test("a long guest list reads to its last row on a busy picture", async ({ brows
   const names = Array.from({ length: 30 }, (_, at) => `Guest ${String(at + 1).padStart(2, "0")}`);
   for (let at = 0; at < names.length; at += 5) await Promise.all(names.slice(at, at + 5).map((name) => replyGoing(browser, host.link, name)));
 
-  await page.goto(`${editor}/guests`);
-  const going = page.getByRole("region", { name: /^Going/ });
-  await expect(going.getByRole("listitem")).toHaveCount(30);
+  await page.goto(`${home(editor)}/people`);
+  const rows = page.locator('[data-slot="people"]').getByRole("listitem");
+  await expect(rows).toHaveCount(30);
   await expect(page.locator('[data-slot="backdrop"] [style*="/uploads/"]')).toHaveCount(1);
   await backdropPainted(page);
-  const tone = await page.locator(".site-page").getAttribute("data-tone");
+  const tone = await page.locator('[data-slot="event-band"]').getAttribute("data-tone");
   const read = async (text: Locator, what: string) => expect(await worstContrast(text), `${what}, under ${tone} text`).toBeGreaterThanOrEqual(4.5);
   // The site's name in the header at the top, then the last row, scrolled to.
   await read(page.getByRole("banner").getByRole("link", { name: "OpenInvites", exact: true }), "the site's name");
-  const last = going.getByRole("listitem").last();
+  const last = rows.last();
   await last.scrollIntoViewIfNeeded();
   await read(last.getByText(/^Guest \d\d$/), "the last guest's name");
-  await read(last.getByText(/^Replied /), "the last guest's reply time");
+  await read(last.locator(".text-muted-foreground").first(), "the last guest's reply time");
   await host.context.close();
 });
 
@@ -947,14 +951,14 @@ test("a former co-host learns nothing of an event's look", async ({ browser, req
   await signUpVerified(coHost, request, "site-look-former-co-host");
   await coHost.goto(link);
   await coHost.getByRole("button", { name: "Accept" }).click();
-  await expect(coHost).toHaveURL(editor, { timeout: 15_000 });
+  await expect(coHost).toHaveURL(home(editor), { timeout: 15_000 });
   for (const [path] of EVENT_PAGES) {
-    const before = await (await coHost.request.get(`${editor}/${path}`)).text();
+    const before = await (await coHost.request.get(`${home(editor)}/${path}`)).text();
     expect(before, `the poster's copy on ${path}, to a co-host`).toContain(DISCO);
     expect(before, `the title face's file on ${path}, to a co-host`).toContain("/fonts/syne-800.");
   }
 
-  await owner.page.goto(`${editor}/hosts`);
+  await owner.page.goto(`${home(editor)}/hosts`);
   // Hidden rows count: the open confirmation hides the list from roles, so without them the row reads
   // as gone at once, before the removal is saved.
   const row = owner.page.getByRole("listitem", { includeHidden: true }).filter({ has: owner.page.getByText("Co-host", { exact: true }) });
@@ -963,7 +967,7 @@ test("a former co-host learns nothing of an event's look", async ({ browser, req
   await expect(row).toHaveCount(0, { timeout: 15_000 });
 
   for (const [path] of EVENT_PAGES) {
-    const response = await coHost.request.get(`${editor}/${path}`);
+    const response = await coHost.request.get(`${home(editor)}/${path}`);
     await expectNotFoundAsSent(response);
     const after = await response.text();
     expect(after, `the poster's copy on ${path}, to a former co-host`).not.toContain("disco-ball");

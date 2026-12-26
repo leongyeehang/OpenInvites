@@ -10,7 +10,7 @@ import { listAwards, listNamedItems, listVotes } from "./repository";
 import { awardsOrDefault, countedPlaces, draftAudience, draftWritten, namesShown, tally, winnersOf, type Places, type ViewerWithoutInvite } from "./voting";
 
 // The announcements the album vote writes for the host (M8 ticket 14): "voting", that the vote is
-// open, and "winners", each award's first place once it has closed (ticket 16). The Announcements
+// open, and "winners", each award's first place once it has closed (ticket 16). The Updates
 // page asks for one by `?draft=` (M8 plan, ruling 26) and starts its form with it, for the host to
 // change and send; nothing is sent here.
 export type VotingDraftKind = "voting" | "winners";
