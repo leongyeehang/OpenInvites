@@ -1,7 +1,6 @@
 # OpenInvites 0.11.0
 
-Draft of the GitHub release note for tag v0.11.0, for the maintainer to paste when the release is
-published (docs/releasing.md). Nothing here is tagged or published yet.
+The GitHub release note for tag v0.11.0 (docs/releasing.md).
 
 **One place to run an event.** The invitation was always the easy part. This release is about
 everything a host does once it is published.
