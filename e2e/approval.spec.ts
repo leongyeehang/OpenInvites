@@ -319,7 +319,6 @@ test("the Thread promises to ask the host, then says the reply was declined, in 
     plusOnes: "0",
     approval: true,
   });
-  const guests = `${home(host.page.url())}/people`;
   const [mei, priya] = [await newGuest(browser), await newGuest(browser)];
   const doneBubble = (page: Page) => page.locator('[data-slot="done"]');
   const replyAlone = async (page: Page, name: string) => {

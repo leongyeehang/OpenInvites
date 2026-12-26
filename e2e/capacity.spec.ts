@@ -260,7 +260,6 @@ test("the host's capacity moves the waitlist: raised, the party at the front is 
 test("a Going guest who can no longer come, and one the host makes a maybe, each open a place for the next guest waiting", async ({ browser, request }) => {
   test.slow();
   const host = await createPublished(browser, request, "capacity-change", { ...PARTY, capacity: "2" });
-  const manage = host.page.url();
   const [arjun, bea, chen, dev] = [await newGuest(browser), await newGuest(browser), await newGuest(browser), await newGuest(browser)];
   const chenEmail = newHost("capacity-change-chen").email;
 
@@ -309,7 +308,6 @@ test("a cancelled event promotes nobody: a Going guest who withdraws leaves the 
 }) => {
   test.slow();
   const host = await createPublished(browser, request, "capacity-cancel", { ...PARTY, capacity: "1" });
-  const manage = host.page.url();
   const [arjun, bea] = [await newGuest(browser), await newGuest(browser)];
   const beaEmail = newHost("capacity-cancel-bea").email;
 

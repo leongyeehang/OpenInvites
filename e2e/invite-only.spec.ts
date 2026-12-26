@@ -486,7 +486,6 @@ test("turning invite-only on invites everyone who replied, says whom the link al
 test("a host's correction of a replied guest's email on the guest list reaches her invite, and a code to the new address lets her in", async ({ browser, request }) => {
   test.slow();
   const host = await createPublished(browser, request, "invite-only-correct", { title: SECRET.title, start: SECRET.start, plusOnes: "0", email: "optional" });
-  const editor = host.page.url();
   const typo = newHost("invite-only-kim-typo").email;
   const kimEmail = newHost("invite-only-kim").email;
 

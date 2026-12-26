@@ -1,4 +1,4 @@
-import { openPerson, home, chooseLayout, closeDesign, createDraft, createPublished, type DraftFields, openDesign, openMore, pickDesign, publishInEditor, setGuestList, toEditor } from "./events";
+import { openPerson, chooseLayout, closeDesign, createDraft, createPublished, type DraftFields, openDesign, openMore, pickDesign, publishInEditor, setGuestList, toEditor } from "./events";
 import { signUpVerified } from "./hosts";
 import { expect, test, type APIRequestContext, type Browser, type Page } from "./test";
 

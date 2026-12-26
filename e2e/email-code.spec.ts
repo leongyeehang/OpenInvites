@@ -1,5 +1,5 @@
 import type { APIRequestContext } from "@playwright/test";
-import { openPerson, home, createPublished, type DraftFields, editSettings } from "./events";
+import { openPerson, createPublished, type DraftFields, editSettings } from "./events";
 import { latestMailTo, mailCountTo, newHost } from "./hosts";
 import { clientAddress, expect, test } from "./test";
 
@@ -33,7 +33,6 @@ test("a guest proves their email with the code it was sent, keeps it proven whil
 }) => {
   test.slow();
   const host = await createPublished(browser, request, "code-host", PARTY);
-  const manage = host.page.url();
   const email = newHost("code-guest").email;
   const changed = newHost("code-changed").email;
 

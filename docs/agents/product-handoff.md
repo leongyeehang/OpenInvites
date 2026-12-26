@@ -1,6 +1,6 @@
 # OpenInvites product and architecture handoff
 
-**Current stage — 0.9 is pushed, 0.10 is built, and neither is released.** Discovery ended on 26 December 2026, when the founder left the direction to Claude and asked for a finished edition, then for the rest of the planned features. 0.9 is on the branch `trust-and-memories`, 0.10 on `next-features` after it; package.json still says 0.8.1. Merging and releasing wait for the founder's word. The draft release notes for [0.9](../../.scratch/0.9/release-note-0.9.0.md) and [0.10](../../.scratch/0.10/release-note-0.10.0.md) say what each does.
+**Current stage — 0.9, 0.10 and 0.11 are finished, and released in that order.** Discovery ended on 26 December 2026, when the founder left the direction to Claude and asked for a finished edition, then for the rest of the planned features, then for one place to run an event. The release notes for [0.9](../../.scratch/0.9/release-note-0.9.0.md), [0.10](../../.scratch/0.10/release-note-0.10.0.md) and [0.11](../../.scratch/0.11/release-note-0.11.0.md) say what each does, and the [workspace spec](../../.scratch/event-workspace/spec.md) says why 0.11 is as it is.
 
 ## Decisions made
 
@@ -116,6 +116,13 @@ For current comparisons, check [Partiful](https://help.partiful.com/en-us/articl
 - **Webhooks,** set by the operator.
 - **A setup link,** which alone creates the first account.
 
+### Built in 0.11
+
+- **Host overview:** headcount, places left, what waits, the latest replies, the plan and guests' answers, on the page a published event opens on.
+- **Clearer navigation:** Overview, People, Updates, Album and Settings. Guests and invites are one list, People.
+- **Faster onboarding, in part:** a kind of event picked before publishing sets the usual choices. A draft before registration is not built.
+- **Quieter management views:** solid panels on a tint from the event's poster.
+
 Not started: anything with AI, which the founder wants to discuss first, and a hosted service.
 
 ## Engineering findings
@@ -156,8 +163,9 @@ The baseline's own table:
 | --- | --- |
 | 0.9 | Built: trustworthy media access, RSVP and mail reliability, changes that reach guests, album download. Left for later: album boundaries |
 | 0.10 | Built: what needs a host's attention, past guests, a bring list, calendars that follow, a keepsake page, webhooks, the setup link |
-| 0.11 | The event page adapts over time |
+| 0.11 | Built: one place to run an event, with its people, updates, album and settings |
 | 0.12 | Operators can prove recovery |
+| Not placed | The event page adapts over time, which 0.11 was first to be |
 | 1.0 | Real gatherings and independent installations validate the release |
 | Later | Repeat gatherings, private circles, integrations and sustainable managed hosting |
 
