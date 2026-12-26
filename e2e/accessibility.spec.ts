@@ -640,9 +640,11 @@ test("the Thread arranged, its announcements above the schedule", async ({ brows
   await arrange(host.page, async (sheet) => {
     const up = sheet.getByRole("button", { name: "Move Announcements up" });
     await up.click();
-    await expect(sheet.locator('[aria-live="polite"]')).toHaveText("Announcements, 4 of 8");
+    await expect(sheet.locator('[aria-live="polite"]')).toHaveText("Announcements, 5 of 9");
     await up.click();
-    await expect(sheet.locator('[aria-live="polite"]')).toHaveText("Announcements, 3 of 8");
+    await expect(sheet.locator('[aria-live="polite"]')).toHaveText("Announcements, 4 of 9");
+    await up.click();
+    await expect(sheet.locator('[aria-live="polite"]')).toHaveText("Announcements, 3 of 9");
   });
   const guest = await browser.newContext();
   const page = await guest.newPage();

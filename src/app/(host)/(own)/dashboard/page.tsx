@@ -3,21 +3,26 @@ import { getLocale, getTranslations } from "next-intl/server";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { AlbumReminderNotice } from "@/album/album-reminder-notice";
-import type { AlbumTotals } from "@/album/album";
-import { albumTotalsByEvent } from "@/album/repository";
+import { albumState, type AlbumTotals } from "@/album/album";
+import { albumTotalsByEvent, countAwaitingByEvent } from "@/album/repository";
 import { requireHost } from "@/auth/session";
 import { Button } from "@/components/ui/button";
 import { hostLook } from "@/dashboard/host-look";
 import { shelve, showsYear, tileChip, tileNumber, whenKind, type ShelfEvent, type TileChip } from "@/dashboard/shelves";
+import { waitingOn, type Waiting, type WaitingFacts, type WaitingKind } from "@/dashboard/waiting";
 import { eventsOwnedAtLimit } from "@/events/limit";
 import { listHostEvents } from "@/events/repository";
+import { eventPath } from "@/events/slug";
+import { untoldGuests } from "@/events/tell-guests";
 import { featureOn, siteFeatures } from "@/features";
 import { formatDay, formatWhen, formatWhenBrief, isDated } from "@/events/time";
 import type { Limits } from "@/instance/limits";
 import { pickPoster, posterPool } from "@/instance/home";
 import { homePage, instanceLimits, operatorToWelcome, registrationMode } from "@/instance/repository";
+import { countUnrepliedByEvent } from "@/invites/repository";
 import { cn } from "@/lib/utils";
 import { ClientMessages } from "@/locale/client-messages";
+import { countFailedMailByEvent } from "@/mail/failed";
 import { retentionFloorDays } from "@/retention/floor";
 import { deletionDate } from "@/retention/plan";
 import { NO_RSVPS } from "@/rsvps/counts";
@@ -56,29 +61,36 @@ export default async function DashboardPage() {
     eventsOwnedAtLimit(host.id),
     siteFeatures(),
   ]);
+  const now = new Date();
   const ids = events.map((event) => event.id);
   // The albums the clock reminded the host about, while they hold anything (M7 ticket 09), and
   // none while the operator has the Album switched off (M8 ticket 01).
   const albumOn = featureOn(switches, "album");
   const reminded = events.filter((event) => albumOn && event.albumRemindedAt !== null && event.albumReminderDays !== null);
-  const [counts, uploads, albums] = await Promise.all([
+  const [counts, uploads, albums, failedMail, photos, unanswered, untold] = await Promise.all([
     countRsvpsByEvent(ids),
     findEventUploads(events.filter((event) => event.theme.poster.kind === "upload").map((event) => event.id)),
     albumTotalsByEvent(reminded.map((event) => event.id)),
+    countFailedMailByEvent(ids),
+    countAwaitingByEvent(events.filter((event) => albumState(event, now, albumOn) === "open").map((event) => event.id)),
+    countUnrepliedByEvent(ids),
+    Promise.all(events.filter((event) => event.earlierPlans).map(async (event) => [event.id, await untoldGuests(event)] as const)),
   ]);
+  const untoldOf = new Map(untold.map(([id, guests]) => [id, guests ? guests.mailable + guests.unreachable : 0]));
+  const facts = new Map<string, WaitingFacts>(
+    ids.map((id) => [id, { failedMail: failedMail.get(id), photos: photos.get(id), unanswered: unanswered.get(id), untold: untoldOf.get(id) }]),
+  );
   const reminders = reminded.flatMap((event) => {
     const album = albums.get(event.id);
     return album && album.photos + album.videos > 0 ? [{ id: event.id, title: event.title, album }] : [];
   });
-  const now = new Date();
-  const shelves = shelve(
-    events.map((event) => ({
-      ...event,
-      counts: counts.get(event.id) ?? NO_RSVPS,
-      deletion: deletionDate(event, limits.retentionDays, retentionFloorDays()) ?? null,
-    })),
-    now,
-  );
+  const shown = events.map((event) => ({
+    ...event,
+    counts: counts.get(event.id) ?? NO_RSVPS,
+    deletion: deletionDate(event, limits.retentionDays, retentionFloorDays()) ?? null,
+  }));
+  const shelves = shelve(shown, now);
+  const waiting = waitingOn(shown, facts, now);
   const pictureOf = (event: ShelfEvent): ThemeUpload | null => {
     const upload = uploads.get(event.id);
     return upload ? themeUpload(upload) : null;
@@ -96,6 +108,7 @@ export default async function DashboardPage() {
         </h1>
         {atLimit !== undefined && <p className="text-sm text-muted-foreground">{t("limitReached", { count: atLimit })}</p>}
       </Veil>
+      {waiting.length > 0 && <WaitingForYou waiting={waiting} t={t} />}
       {reminders.length > 0 && <AlbumReminders reminders={reminders} t={t} />}
       {first && <FirstInvitation theme={first} t={t} />}
       {shelves.nextUp && <NextUp event={shelves.nextUp} upload={pictureOf(shelves.nextUp)} t={t} locale={locale} />}
@@ -103,6 +116,45 @@ export default async function DashboardPage() {
       <Shelf id="drafts" heading={t("drafts")} events={shelves.drafts} shelf="drafts" pictureOf={pictureOf} {...tile} />
       <Shelf id="past" heading={t("past")} events={shelves.past} shelf="past" pictureOf={pictureOf} {...tile} />
     </div>
+  );
+}
+
+// Where each line is dealt with.
+const WAITING_AT: Record<WaitingKind, (event: ShelfEvent) => string> = {
+  failedMail: ({ id }) => `/events/${id}/guests`,
+  toApprove: ({ id }) => `/events/${id}/guests`,
+  photos: (event) => `${eventPath(event)}#album-heading`,
+  untold: ({ id }) => `/events/${id}`,
+  unanswered: ({ id }) => `/events/${id}/invites`,
+};
+
+// What waits for the host (dashboard/waiting.ts), in one glass panel: each event by its title, with a
+// button for each line that leads to where it is dealt with. Not drawn when nothing waits.
+function WaitingForYou({ waiting, t }: { waiting: Waiting[]; t: Translate }) {
+  return (
+    <section aria-labelledby="waiting-heading">
+      <Glass className="flex flex-col p-4">
+        <h2 id="waiting-heading" className="text-xs font-bold tracking-[0.08em] text-muted-foreground uppercase">
+          {t("waiting.title")}
+        </h2>
+        <ul className="flex flex-col divide-y divide-theme-glass-border">
+          {waiting.map(({ event, items }) => (
+            <li key={event.id} className="flex flex-col gap-2 py-3 last:pb-0">
+              <h3 className="font-semibold break-words">{event.title || t("untitled")}</h3>
+              <ul className="flex flex-wrap gap-2">
+                {items.map(({ kind, count }) => (
+                  <li key={kind} className="max-w-full">
+                    <Button asChild variant="outline" className="h-auto min-h-9 max-w-full py-1.5 text-left whitespace-normal">
+                      <Link href={WAITING_AT[kind](event)}>{t(`waiting.${kind}`, { count })}</Link>
+                    </Button>
+                  </li>
+                ))}
+              </ul>
+            </li>
+          ))}
+        </ul>
+      </Glass>
+    </section>
   );
 }
 
@@ -321,8 +373,8 @@ function TileNumber({ event, shelf, t, locale }: { event: ShelfEvent; shelf: "co
   const text =
     number.kind === "places"
       ? t("places", { count: number.headcount, capacity: number.capacity })
-      : number.kind === "went"
-        ? t("went", { count: number.count })
+      : number.kind === "saidGoing"
+        ? t("saidGoing", { count: number.count })
         : t.rich("going", { count: number.count, n: (chunks) => chunks });
   return <span className="text-sm text-muted-foreground">{text}</span>;
 }

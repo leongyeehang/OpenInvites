@@ -106,7 +106,7 @@ function createAuth() {
     // the round trip to Google or GitHub. A refusal is thrown with its code, so the sign-up form
     // and the sign-in page (where a refused social sign-up lands) can each say why. It also fills
     // in a display name when the provider profile had none (GitHub already falls back to the
-    // login; this covers the rest, such as Google). `after` makes the first account the operator,
+    // login; this covers the rest, such as Google). `after` makes the first account, made with the setup link, the operator,
     // and the one OPERATOR_EMAIL names too when its email is verified or, without mail, when there
     // is no operator yet.
     databaseHooks: {

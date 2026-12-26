@@ -17,6 +17,7 @@ import { kickMailWorker } from "@/mail/worker";
 import { consume } from "@/rate-limit/rate-limit";
 import { invitationMail } from "./invitation-mail";
 import { MAX_INVITES, parseInvite, parseInviteLines, parseLetter } from "./invite";
+import { listPastGuests } from "./past-guests";
 import { createInvite, createInvites, deleteInvite, findInviteById, listUnsentInvites, markInvitesSent, updateInviteLetter, type SentInvite } from "./repository";
 
 // A host's personal invites are part of who is coming, so whoever may manage the guest list may
@@ -68,6 +69,25 @@ export async function createInvitesAction(eventId: string, _: FormState, formDat
 
   const made = await createInvites(event.id, parsed.invites);
   if (!made) return { error: t("errors.tooManyAtOnce", { max: MAX_INVITES }) };
+  revalidateInvites(event.id);
+  return { success: t("madeMany", { count: made.length }) };
+}
+
+// Inviting guests of an earlier event again: an invite each for those the host ticked, all at once or
+// not at all. Whom they may invite is read again here, never taken from the form, so nobody is
+// invited twice and an address its guest stopped stays behind. Nothing is sent until the host sends it.
+export async function inviteAgainAction(eventId: string, fromEventId: string, _: FormState, formData: FormData): Promise<FormState> {
+  const [host, t] = await Promise.all([requireHost(), getTranslations("Invites")]);
+  if (!isUuid(fromEventId)) return { error: t("errors.notFound") };
+  const [event, from] = await Promise.all([findHostEvent(host.id, eventId), findHostEvent(host.id, fromEventId)]);
+  if (!event || !from || !can(event.role, "guests") || !can(from.role, "guests")) return { error: t("errors.notFound") };
+
+  const ticked = new Set(formData.getAll("person"));
+  const made = await createInvites(event.id, async (tx) =>
+    (await listPastGuests(host.id, from.id, event.id, tx)).filter(({ id }) => ticked.has(id)).map(({ name, email, phone }) => ({ name, email, phone, letter: "" })),
+  );
+  if (!made) return { error: t("errors.tooManyAtOnce", { max: MAX_INVITES }) };
+  if (made.length === 0) return { error: t("again.nobodyTicked") };
   revalidateInvites(event.id);
   return { success: t("madeMany", { count: made.length }) };
 }

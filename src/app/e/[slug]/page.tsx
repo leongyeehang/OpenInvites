@@ -5,6 +5,7 @@ import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 import { listAnnouncements } from "@/announcements/repository";
 import { getSession } from "@/auth/session";
+import { feedLinks, feedStatus } from "@/calendar/feed";
 import { PageFooter } from "@/components/page-footer";
 import { TooFast } from "@/components/too-fast";
 import { acceptsRsvps } from "@/events/access";
@@ -221,10 +222,12 @@ export default async function EventPage({ params }: PageProps<"/e/[slug]">) {
   const polling = pollState(event) === "open";
   const voter = await findVoterOnThisDevice(event.id);
   const candidates = polling ? await pollCandidates(event.id, locale) : [];
+  // A guest who may be coming can have their own calendar follow the event (calendar/feed.ts).
+  const feed = mine && feedStatus(event, mine.rsvp) ? feedLinks(mine.rsvp.id) : undefined;
   // The same rule the file itself follows: there is nothing to put in a calendar until an event
   // is published, and nothing worth keeping there once it is called off.
   const calendar =
-    dated && acceptsRsvps(event.state) ? <AddToCalendar event={dated} link={link} inCard={layout !== "thread"} chips={layout === "thread"} /> : undefined;
+    dated && acceptsRsvps(event.state) ? <AddToCalendar event={dated} link={link} feed={feed} inCard={layout !== "thread"} chips={layout === "thread"} /> : undefined;
 
   const notice = isDraft ? <DraftNotice eventId={event.id} /> : event.state === "cancelled" ? <CancelledNotice /> : undefined;
   // The browser shows the time in the viewer's own zone and counts down to it, from the event's

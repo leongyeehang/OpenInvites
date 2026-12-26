@@ -8,6 +8,7 @@ import {
   Megaphone,
   MessageCircle,
   StickyNote,
+  ShoppingBasket,
   Users,
   type LucideIcon,
 } from "lucide-react";
@@ -28,6 +29,7 @@ export type SectionHeading =
   | "schedule.title"
   | "guests"
   | "thread.guests"
+  | "bring.title"
   | "announcements"
   | "comments.title"
   | "album.title"
@@ -89,6 +91,7 @@ export const REGISTRY: { readonly [K in SectionKind]: SectionEntry } = {
     heading: { poster: "guests", broadsheet: "guests", thread: "thread.guests" },
     wide: false,
   },
+  bring: { switch: "stored", collapse: true, rename: true, styles: [], icon: ShoppingBasket, heading: everywhere("bring.title"), wide: true },
   announcements: { switch: "stored", collapse: true, rename: true, styles: [], icon: Megaphone, heading: everywhere("announcements"), wide: false },
   comments: {
     switch: "column",

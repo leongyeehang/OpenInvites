@@ -6,6 +6,7 @@ import { isMailConfigured } from "@/mail/config";
 import { queueMail } from "@/mail/outbox";
 import { kickMailWorker } from "@/mail/worker";
 import { eventUrl } from "@/events/slug";
+import { tellWebhooks } from "@/webhooks";
 
 // Emails every host of the event about a new comment, when the event has it on and the instance has
 // mail (spec, "Host notifications"): who commented, what they wrote, and the event link. A host who
@@ -16,6 +17,7 @@ export async function notifyHostsOfComment(
   event: Pick<Event, "id" | "slug" | "customSlug" | "title" | "notifyOnComment" | "locale">,
   posted: { name: string; body: string; hostId: string | null },
 ): Promise<void> {
+  await tellWebhooks(event.id, "comment.added", { comment: posted });
   if (!event.notifyOnComment || !isMailConfigured()) return;
 
   try {

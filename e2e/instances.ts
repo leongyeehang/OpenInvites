@@ -52,6 +52,15 @@ function ffprobe(bytes: Buffer, service: string, ask: string): unknown {
   return JSON.parse(out.toString());
 }
 
+// The setup link an instance with no account prints at its start, read from its log as whoever runs
+// it would.
+export function setupLink(service: string): string {
+  const log = execFileSync("docker", ["compose", "--profile", "test", "logs", "--no-log-prefix", service], { stdio: "pipe" }).toString();
+  const link = log.match(/http\S+\/setup\/[\w-]{32}/g)?.at(-1);
+  if (!link) throw new Error(`${service} printed no setup link`);
+  return link;
+}
+
 // One statement against the shared instance's database, for the few states a test cannot reach by
 // waiting: an event published before it was over, and an email the worker has given up on.
 export function sql(statement: string): string {

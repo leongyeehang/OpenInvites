@@ -182,7 +182,7 @@ export async function hasAccounts(): Promise<boolean> {
   return any !== undefined;
 }
 
-// A sign-up that finds the instance empty takes it, in one statement: the settings row is locked
+// A sign-up with the setup link that finds the instance empty takes it, in one statement: the settings row is locked
 // while it is written, so of two first sign-ups at once only one sees no claim and makes it. The
 // claim is kept until that account exists (seatFirstAccount below). The same email may claim again,
 // should its first try have failed before the account was made.

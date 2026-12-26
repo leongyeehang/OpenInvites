@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { SectionKind } from "./arrangement";
 import { REGISTRY } from "./registry";
 
-const KINDS: SectionKind[] = ["letter", "details", "schedule", "guests", "announcements", "comments", "album", "countdown", "note", "links"];
+const KINDS: SectionKind[] = ["letter", "details", "schedule", "guests", "bring", "announcements", "comments", "album", "countdown", "note", "links"];
 
 describe("the section registry", () => {
   it("has an entry for every kind of section, and nothing else", () => {
@@ -39,8 +39,8 @@ describe("the section registry", () => {
     expect(REGISTRY.details.heading.thread).toBeNull();
   });
 
-  it("draws the album, the schedule and the comments wide, and ties the album to the site's Album feature", () => {
-    for (const kind of KINDS) expect(REGISTRY[kind].wide, kind).toBe(["album", "schedule", "comments"].includes(kind));
+  it("draws the album, the schedule, the bring list and the comments wide, and ties the album to the site's Album feature", () => {
+    for (const kind of KINDS) expect(REGISTRY[kind].wide, kind).toBe(["album", "schedule", "bring", "comments"].includes(kind));
     expect(REGISTRY.album.feature).toBe("album");
     for (const kind of KINDS.filter((kind) => kind !== "album")) expect(REGISTRY[kind].feature, kind).toBeUndefined();
   });

@@ -23,6 +23,8 @@ export async function register(): Promise<void> {
   checkRateLimitsAtStart();
   checkLegalPagesAtStart();
   turnstileConfig();
+  const { webhookConfig } = await import("./webhooks");
+  webhookConfig();
   videoProcessingMode();
   // The album's processing queue (M7 ticket 06): one clip at a time, every minute and when kicked.
   // A worker container (ticket 08, scripts/video-worker.mjs) is this same server in the worker
@@ -39,6 +41,8 @@ export async function register(): Promise<void> {
   // with mail, has verified its email.
   const { promoteOperatorAtStart } = await import("./instance/admission");
   await promoteOperatorAtStart();
+  const { announceSetupAtStart } = await import("./instance/setup-link");
+  await announceSetupAtStart();
   // The instance's clock: the retention sweep every hour, and with mail the outbox every minute.
   const { startMailWorker } = await import("./mail/worker");
   startMailWorker();

@@ -19,7 +19,7 @@
       "stepsTitle": "三个步骤",
       "step1": {
         "title": "创建运营者账号",
-        "text": "第一个账号就是运营者。请在分享网址之前完成。"
+        "text": "打开应用日志里的设置链接。只有管理服务器的人能看到它，所以别人无法抢先接管本站。"
       },
       "step2": {
         "title": "为本站命名",
@@ -49,6 +49,7 @@
       "email": "邮箱",
       "password": "密码",
       "passwordHint": "至少 8 个字符。",
+      "setupLinkNeeded": "本站还没有运营者。要创建第一个账号，请打开应用日志里的设置链接。如果你负责运营本站，运行“docker compose logs app”就能看到它。",
       "submit": "创建账号",
       "haveAccount": "已有账号？",
       "signIn": "登录",
@@ -74,6 +75,7 @@
       "continueWithGoogle": "使用 Google 继续",
       "continueWithGithub": "使用 GitHub 继续",
       "HOST_INVITATION_REQUIRED": "本站仅限受邀注册。要使用 Google 或 GitHub 创建账号，请先打开你的主办人邀请链接，再继续。",
+      "SETUP_LINK_REQUIRED": "本站还没有运营者。请先打开应用日志里的设置链接，再创建账号。",
       "HOST_INVITATION_UNUSABLE": "此主办人邀请已无法使用。请向本站运营者索取新的邀请。",
       "TOO_MANY_REQUESTS": "操作太频繁了，请稍后再试。",
       "linkTitle": "通过邮件获取登录链接",
@@ -134,6 +136,7 @@
       "SESSION_EXPIRED": "登录已过期，请重新登录。",
       "CREDENTIAL_ACCOUNT_NOT_FOUND": "这个账号没有设置密码。",
       "HOST_INVITATION_REQUIRED": "本站仅限受邀注册。你需要运营者发出的主办人邀请才能创建账号。",
+      "SETUP_LINK_REQUIRED": "本站还没有运营者。请先打开应用日志里的设置链接，再创建账号。",
       "HOST_INVITATION_UNUSABLE": "此主办人邀请已无法使用。请向本站运营者索取新的邀请。",
       "TOO_MANY_REQUESTS": "操作太频繁了，请稍后再试。",
       "checkFailed": "请先完成人机验证，再试一次。"
@@ -166,7 +169,7 @@
       "cant": "<n>{count}</n> 人无法参加",
       "toApprove": "<n>{count}</n> 人待批准",
       "places": "{count} / {capacity, plural, other {# 个名额}}",
-      "went": "{count} 人出席",
+      "saidGoing": "{count} 人回复会去",
       "datePoll": "日期投票进行中",
       "guests": "宾客",
       "edit": "编辑",
@@ -178,6 +181,14 @@
       "firstButton": "开始制作邀请函",
       "albumReminders": {
         "title": "待处理的相册"
+      },
+      "waiting": {
+        "title": "等你处理",
+        "failedMail": "{count, plural, other {# 封邮件未能发出}}",
+        "toApprove": "{count, plural, other {# 条回复待批准}}",
+        "photos": "{count, plural, other {# 张照片或视频待批准}}",
+        "untold": "{count, plural, other {# 位宾客还不知道新的时间或地点}}",
+        "unanswered": "{count, plural, other {# 位受邀者还没回复}}"
       }
     }
   },
@@ -693,6 +704,11 @@
       "notifyOnComment": "有宾客留言时给主办人发邮件",
       "questions": "问题",
       "questionsHint": "宾客回复时作答，只有主办人能看到答案。",
+      "bring": {
+        "title": "宾客可以带什么",
+        "placeholder": "沙拉\n饮料 x 3\n折叠椅 x 6",
+        "hint": "每行一样东西；需要多份就在后面写 x 和数量。会来的宾客可以在活动页面上认领。留空则不显示清单。"
+      },
       "questionAdd": "添加问题",
       "questionPrompt": "问题 {number}",
       "questionPromptHint": "例如：有什么忌口吗？",
@@ -735,6 +751,9 @@
       "questionChoicesRequired": "列表题需要 2 到 10 个选项。",
       "questionChoiceTooLong": "选项太长了。",
       "tooManyQuestions": "一份邀请最多只能有 10 个问题。",
+      "bringWanted": "每样东西的数量须在 1 到 {wanted, number} 之间。",
+      "bringTooLong": "每样东西最多 {name, number} 个字符。",
+      "bringTooMany": "清单最多可列 {things, number} 样东西。",
       "descriptionTooLong": "活动介绍太长了，邀请装不下。",
       "descriptionUnreadable": "无法读取活动介绍。请先把它复制到安全的地方，然后重试。",
       "limitReached": "你已有 {count, plural, other {# 场活动}}，这是本站允许的上限。删除一场不再需要的活动，才能再创建新的。",
@@ -771,6 +790,10 @@
       "publishHint": "发布后，任何拿到活动链接的人都能打开它。",
       "duplicate": "复制活动",
       "duplicateHint": "生成一份新的草稿，沿用相同的详情、外观、问题、设置和图片。回复、专属邀请、共同主办人、留言、公告和自定义链接不会复制。",
+      "keepsake": "下载纪念页",
+      "keepsakeHint": "把邀请、评论、回复会来的人，以及照片和视频做成一个页面，在任何电脑上都能打开，不需要这个网站。里面没有电子邮件、电话号码或问题的回答，可以放心分享。",
+      "keepsakeHidden": "你的相册对部分宾客隐藏，但其中的照片和视频会包含在内。",
+      "keepsakeFile": "{title} 纪念页",
       "duplicatedFrom": "复制自“{title}”",
       "publishedHint": "任何持有链接的人都能打开活动页面。你做的修改会立刻显示在那里。",
       "draftHint": "活动还是草稿时，只有主办人能打开这个链接。",
@@ -866,6 +889,24 @@
     "where": "地点",
     "about": "详情",
     "announcements": "主办人的话",
+    "bring": {
+      "title": "带点什么",
+      "reply": "回复会来之后，就可以认领要带的东西。",
+      "needed": "{count, plural, other {还需要 # 份}}",
+      "covered": "已经有人带了",
+      "you": "你",
+      "youMany": "你（{count, number}）",
+      "many": "{name}（{count, number}）",
+      "take": "我来带",
+      "more": "再带一份",
+      "fewer": "少带一份",
+      "undo": "我会带",
+      "refused": {
+        "tooFast": "操作太快了，请稍后再试。",
+        "closed": "现在无法更改了。请重新加载页面查看最新情况。",
+        "full": "最后一份刚被别人认领了。"
+      }
+    },
     "comments": {
       "title": "留言",
       "count": "{count, plural, =0 {还没有留言} other {# 条留言}}",
@@ -979,6 +1020,7 @@
     "addToCalendar": "添加到日历",
     "googleCalendar": "Google 日历",
     "outlook": "Outlook",
+    "followCalendar": "也可以让日历跟随这场活动，计划有变时会自动更新：<app>用日历应用订阅</app>，或<google>用 Google 日历订阅</google>。",
     "startsInDays": "{count, plural, other {# 天后开始}}",
     "startsInHours": "{count, plural, other {# 小时后开始}}",
     "startsInMinutes": "{count, plural, =0 {马上开始} other {# 分钟后开始}}",
@@ -1136,6 +1178,7 @@
       "links": "链接",
       "count": {
         "guests": "{count, plural, =0 {还没有人} other {预计 # 人}}",
+        "bring": "{count, plural, =0 {都有人带了} other {还需要 # 份}}",
         "comments": "{count, plural, =0 {还没有} other {# 条留言}}",
         "album": "{count, plural, =0 {还没有} other {# 张照片和视频}}",
         "announcements": "{count, plural, other {# 条消息}}",
@@ -1425,6 +1468,7 @@
       "albumHint": "关闭后，宾客看不到相册，也无法添加内容。相册里的内容不会被删除。",
       "commentsHint": "关闭后，宾客看不到留言，也无法发表留言。",
       "countdownHint": "开启后，倒计时不再显示在“时间”下，而是单独成为一个板块。",
+      "bringHint": "请在设置里填写清单。没有清单时，宾客不会看到这一栏。",
       "heading": "板块标题",
       "headingHint": "留空则保留“{name}”。",
       "collapsed": "折叠",
@@ -1444,6 +1488,7 @@
         "details": "详情",
         "schedule": "日程",
         "guests": "谁会来",
+        "bring": "带点什么",
         "announcements": "公告",
         "comments": "留言",
         "album": "相册",
@@ -1456,6 +1501,7 @@
         "schedule": "你的日程，按每位宾客所在的时区显示。",
         "guestsAlways": "谁会来，所有持有链接的人都能看到。",
         "guestsAfterReply": "谁会来，已回复的宾客能看到。",
+        "bring": "宾客可以带的东西，以及谁来带。",
         "announcements": "你在“公告”中发出的内容会显示在这里。",
         "comments": "已回复的宾客在这里交流。",
         "album": "活动的照片和视频，从活动开始时起。",
@@ -1614,6 +1660,19 @@
     "pasteHint": "每行一人，格式为：名字, 邮箱, 电话（中英文逗号都可以）。没有的可以不写，例如“王小明, wang@example.com”或只写“李华”。",
     "pasteMake": "生成这些链接",
     "madeMany": "已生成 {count, plural, other {# 个链接}}。",
+    "again": {
+      "title": "邀请以前活动的宾客",
+      "show": "显示宾客",
+      "hint": "在你发送之前，不会发出任何邮件。这里已经邀请过的人不会列出。",
+      "guests": "再次邀请的宾客",
+      "all": "全部勾选",
+      "none": "全部取消",
+      "noReply": "没有回复",
+      "stopped": "已停止接收邮件，请自己把链接发给对方",
+      "nobody": "那场活动的人都已经在这里了。",
+      "nobodyTicked": "请勾选要再次邀请的宾客。",
+      "make": "{count, plural, =0 {生成链接} other {生成 # 个链接}}"
+    },
     "full": "这个活动已有 {max} 个专属邀请，已达上限。要生成新的，请先删除一个。",
     "empty": "还没有专属邀请。",
     "saveLetter": "保存信件",
@@ -1681,6 +1740,16 @@
       "emailInvalid": "这看起来不像邮箱地址。",
       "checkFailed": "请先完成人机验证，再试一次。"
     }
+  },
+  "Keepsake": {
+    "schedule": "日程",
+    "guests": "回复会来的人",
+    "comments": "评论",
+    "album": "照片和视频",
+    "by": "{name} 添加",
+    "photo": "{name} 添加的照片",
+    "photoUnnamed": "相册里的一张照片",
+    "kept": "{date} 保存自 {site}。"
   },
   "Announcements": {
     "title": "公告",

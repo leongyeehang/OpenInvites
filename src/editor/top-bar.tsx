@@ -1,11 +1,12 @@
 "use client";
 
-import { Eye, MoreHorizontal, X } from "lucide-react";
+import { Download, Eye, MoreHorizontal, X } from "lucide-react";
 import { useTranslations } from "next-intl";
 import Link from "next/link";
 import { useActionState, useEffect, useRef, useState } from "react";
 import { DangerZone } from "@/app/(host)/events/danger-zone";
 import { DuplicateButton } from "@/app/(host)/events/duplicate-button";
+import { Button } from "@/components/ui/button";
 import { publishAction, type PublishResult } from "@/events/editor-actions";
 import { cn } from "@/lib/utils";
 import { TITLE_ID } from "./editable-title";
@@ -32,6 +33,8 @@ export type EditorMenu = {
   invites: boolean;
   wall: boolean;
   duplicate: boolean;
+  // Whether some guests are not shown the album, which a keepsake has all the same.
+  albumHidden: boolean;
   deletable: boolean;
   rsvps: number;
 };
@@ -182,6 +185,17 @@ function MoreSheet({ menu }: { menu: EditorMenu }) {
         </ul>
       </nav>
       <div className="mt-5 flex flex-col gap-4 border-t pt-5">
+        {menu.state !== "draft" && (
+          <div className="flex flex-col items-start gap-2">
+            <Button asChild variant="outline">
+              <a href={`/api/events/${menu.eventId}/keepsake.zip`} download>
+                <Download aria-hidden />
+                {manage("keepsake")}
+              </a>
+            </Button>
+            <p className="text-sm text-muted-foreground">{manage("keepsakeHint")}{menu.albumHidden && ` ${manage("keepsakeHidden")}`}</p>
+          </div>
+        )}
         {menu.duplicate && <DuplicateButton eventId={menu.eventId} label={manage("duplicate")} hint={manage("duplicateHint")} />}
         <DangerZone eventId={menu.eventId} title={menu.title} cancellable={menu.state === "published"} deletable={menu.deletable} rsvps={menu.rsvps} />
       </div>

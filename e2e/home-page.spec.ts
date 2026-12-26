@@ -2,7 +2,7 @@ import { expectNoSeriousViolations } from "./axe";
 import { clientAddress, expect, test, type APIRequestContext, type Browser, type BrowserContextOptions, type Locator, type Page } from "./test";
 import { expectHomeIn, homeByKeyboard, openHome } from "./home";
 import { dismissOperatorWelcome, expectSignedInAs, latestMailTo, mailCountTo, MAILPIT, newHost, signUp, submitSignUp, verifyEmail } from "./hosts";
-import { recreate } from "./instances";
+import { recreate, setupLink } from "./instances";
 import { expectSiteLook } from "./site-look";
 import { expectStill } from "./still";
 
@@ -144,7 +144,7 @@ test("once the operator exists, with nothing set, an Invitation only site offers
   operatorName = host.name;
   operatorEmail = host.email;
   const mails = await mailCountTo(request, host.email);
-  await signUp(operator, host);
+  await signUp(operator, host, setupLink("app-fresh"));
   await dismissOperatorWelcome(operator);
   await verifyEmail(operator, request, host.email, mails);
 

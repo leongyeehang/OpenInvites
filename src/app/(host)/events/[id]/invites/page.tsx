@@ -17,10 +17,11 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { findHostEvent, type HostEvent } from "@/events/repository";
-import { formatMoment } from "@/events/time";
+import { formatDay, formatMoment } from "@/events/time";
 import { can } from "@/hosts/role";
 import { deleteInviteAction } from "@/invites/actions";
 import { awaitsInvitation, canMailInvite, inviteState, mailStopped, inviteUrl, MAX_INVITES, MAX_LETTER, roomForInvite } from "@/invites/invite";
+import { listPastEvents, listPastGuests } from "@/invites/past-guests";
 import { listInvites, type ListedInvite } from "@/invites/repository";
 import { ClientMessages } from "@/locale/client-messages";
 import { translatorFor } from "@/locale/messages";
@@ -29,6 +30,7 @@ import { FailedMailNotice } from "@/mail/failed-mail-notice";
 import { Glass } from "@/themes/glass";
 import { ManageHeading, ManageIntro } from "../manage-heading";
 import { CopyInviteLink } from "./copy-invite-link";
+import { InviteAgain } from "./invite-again";
 import { InviteForm, PasteInvites } from "./invite-form";
 import { LetterField } from "./letter-field";
 import { LettersSwitch } from "./letters-switch";
@@ -46,7 +48,7 @@ export async function generateMetadata(): Promise<Metadata> {
 
 // The host's personal invites for one event (spec, "Personal invite links"), its invite list (M6
 // spec): whether the host writes each guest a letter, the form that makes one invite for a named
-// guest and the box that makes several from pasted lines, up to the most an event can have, then
+// guest, the box that makes several from pasted lines and the list of an earlier event's guests, up to the most an event can have, then
 // every invite, newest first, with its email and phone, how it stands, its link to copy or share
 // while nobody has replied through it, the way to delete it, and its letter while letters are on.
 // With mail, while the event is published, the invitation can be emailed to each guest with an
@@ -56,11 +58,14 @@ export async function generateMetadata(): Promise<Metadata> {
 // in, as no code can reach the others (M6 ticket 08). On the event's poster (layout.tsx), the
 // heading and the line under it sit on the veil, the forms in one glass panel and the invites in
 // another (M8 ticket 21).
-export default async function InvitesPage({ params }: PageProps<"/events/[id]/invites">) {
-  const [host, { id }, t, locale] = await Promise.all([requireHost(), params, getTranslations("Invites"), getLocale()]);
+export default async function InvitesPage({ params, searchParams }: PageProps<"/events/[id]/invites">) {
+  const [host, { id }, { from }, t, locale] = await Promise.all([requireHost(), params, searchParams, getTranslations("Invites"), getLocale()]);
   const event = await findHostEvent(host.id, id);
   if (!event || !can(event.role, "guests")) notFound();
-  const [invites, theirs] = await Promise.all([listInvites(event.id), translatorFor(event.locale)]);
+  const [invites, theirs, pastEvents] = await Promise.all([listInvites(event.id), translatorFor(event.locale), listPastEvents(host.id, event.id)]);
+  // The earlier event whose guests are shown, only ever one of this host's own.
+  const chosen = pastEvents.find((each) => each.id === from);
+  const pastGuests = chosen ? await listPastGuests(host.id, chosen.id, event.id) : [];
   // Without mail there is no sending at all; a draft's or a cancelled event's links do not open
   // the event page for a guest, so its invitations wait for it to be published.
   const mail = isMailConfigured();
@@ -104,6 +109,14 @@ export default async function InvitesPage({ params }: PageProps<"/events/[id]/in
             <>
               <InviteForm eventId={event.id} letters={event.lettersEnabled} maxLetter={MAX_LETTER} />
               <PasteInvites eventId={event.id} />
+              {pastEvents.length > 0 && (
+                <InviteAgain
+                  eventId={event.id}
+                  events={pastEvents.map((each) => ({ id: each.id, label: each.startsAt ? `${each.title} · ${formatDay(each.startsAt, each.timeZone, locale)}` : each.title }))}
+                  from={chosen?.id}
+                  guests={pastGuests}
+                />
+              )}
             </>
           ) : (
             <p className="text-sm">{t("full", { max: MAX_INVITES })}</p>

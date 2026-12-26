@@ -45,6 +45,9 @@ services:
       RATE_LIMIT_VOTE: 10/1m
       # Tiny upload parts, so a small test clip spans several and a dropped part can be tested (M7).
       UPLOAD_TEST_PART_BYTES: "65536"
+      # Read back by e2e/webhooks.spec.ts.
+      WEBHOOK_URL: http://hooks:8026/never-answers http://hooks:8026/openinvites
+      WEBHOOK_SECRET: test-profile-only-webhook-secret
     ports:
       - "3000:3000"
     # Uploaded pictures on local disk, the default storage, in a named volume as an operator keeps them.
@@ -219,6 +222,29 @@ services:
     ports:
       - "8025:8025"
       - "1025:1025"
+
+  # What the operator's other app stands for in the webhooks' test: it keeps what it is sent, and
+  # GET gives it all back. One address never answers, which must hold up nothing sent to the other.
+  hooks:
+    image: node:22-alpine
+    profiles: [test]
+    command:
+      - node
+      - -e
+      - |
+        const kept = [];
+        require("node:http").createServer((request, response) => {
+          if (request.method !== "POST") return response.end(JSON.stringify(kept));
+          if (request.url === "/never-answers") return;
+          let body = "";
+          request.on("data", (chunk) => (body += chunk)).on("end", () => {
+            kept.push({ path: request.url, headers: request.headers, body });
+            response.end();
+          });
+        }).listen(8026);
+    init: true
+    ports:
+      - "8026:8026"
 
   # S3-compatible storage for the smoke test of the S3 implementation (pnpm test:s3): Versity
   # Gateway (Apache-2.0), serving a directory. Its one bucket is a directory made as it starts.

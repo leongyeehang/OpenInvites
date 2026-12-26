@@ -13,6 +13,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Field, FieldContent, FieldDescription, FieldGroup, FieldLabel, FieldLegend, FieldSet } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
+import { Textarea } from "@/components/ui/textarea";
 import { saveSettingsAction } from "@/events/editor-actions";
 import { CAPACITY_MAX, CAPACITY_MIN, MAX_PLUS_ONES, type EventSettings } from "@/events/form";
 import { VIDEO_MB, VIDEO_MINUTES } from "@/instance/limits";
@@ -90,6 +91,7 @@ export function SettingsSheet({
   voting,
   questions,
   answerCounts,
+  bring,
 }: {
   eventId: string;
   settings: EventSettings;
@@ -113,6 +115,8 @@ export function SettingsSheet({
   voting?: ReactNode;
   questions: QuestionDraft[];
   answerCounts: Record<string, number>;
+  // The bring list, a thing a line (src/bring).
+  bring: string;
 }) {
   const t = useTranslations("Events.form");
   const editor = useTranslations("Editor");
@@ -120,7 +124,7 @@ export function SettingsSheet({
   const form = useRef<HTMLFormElement>(null);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   // What the last save was refused for, and the control it is about, if it names one.
-  const [error, setError] = useState<{ message: string; field?: "capacity" | "questions" }>();
+  const [error, setError] = useState<{ message: string; field?: "capacity" | "questions" | "bring" }>();
   const [emailField, setEmailField] = useState<ContactField>(settings.emailField);
   const [verifyEmail, setVerifyEmail] = useState(settings.verifyEmail);
   const id = useId();
@@ -234,6 +238,25 @@ export function SettingsSheet({
               </p>
             )}
           </div>
+
+          <Field>
+            <FieldLabel htmlFor={`${id}-bring`}>{t("bring.title")}</FieldLabel>
+            <Textarea
+              id={`${id}-bring`}
+              name="bring"
+              rows={4}
+              defaultValue={bring}
+              placeholder={t("bring.placeholder")}
+              aria-describedby={error?.field === "bring" ? `${id}-bring-error ${id}-bring-hint` : `${id}-bring-hint`}
+              aria-invalid={error?.field === "bring" || undefined}
+            />
+            {error?.field === "bring" && (
+              <p id={`${id}-bring-error`} role="alert" className="text-sm text-destructive">
+                {error.message}
+              </p>
+            )}
+            <FieldDescription id={`${id}-bring-hint`}>{t("bring.hint")}</FieldDescription>
+          </Field>
 
           <FieldSet className="gap-3">
             <FieldLegend variant="label">{t("contact.title")}</FieldLegend>

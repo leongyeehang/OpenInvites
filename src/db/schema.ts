@@ -980,3 +980,56 @@ export const albumVote = pgTable(
     check("album_vote_one_voter", sql`(${table.rsvpId} is null) <> (${table.hostId} is null)`),
   ],
 );
+
+// The bring list (0.10; src/bring): what the host asks guests to bring, how many of each, and who said
+// they would bring how many. A thing taken off the list while someone had said so is put aside, not
+// deleted (bring/repository.ts, saveBring). A guest's word goes with their RSVP.
+export const bringItem = pgTable(
+  "bring_item",
+  {
+    id: id(),
+    eventId: uuid("event_id")
+      .notNull()
+      .references(() => event.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    wanted: integer("wanted").notNull().default(1),
+    position: integer("position").notNull(),
+    removedAt: timestamp("removed_at", { withTimezone: true }),
+  },
+  (table) => [index("bring_item_event_id_idx").on(table.eventId), check("bring_item_wanted", sql`${table.wanted} between 1 and 99`)],
+);
+
+export const bringClaim = pgTable(
+  "bring_claim",
+  {
+    id: id(),
+    itemId: uuid("item_id")
+      .notNull()
+      .references(() => bringItem.id, { onDelete: "cascade" }),
+    rsvpId: uuid("rsvp_id")
+      .notNull()
+      .references(() => rsvp.id, { onDelete: "cascade" }),
+    count: integer("count").notNull().default(1),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [unique("bring_claim_once").on(table.itemId, table.rsvpId), index("bring_claim_rsvp_id_idx").on(table.rsvpId), check("bring_claim_count", sql`${table.count} > 0`)],
+);
+
+// Webhook messages waiting to be sent to the addresses the operator gave (src/webhooks), written
+// whole when they are queued. A row goes once it is taken or given up on, and with its event, so
+// nothing is said of an event that has been deleted.
+export const webhookOutbox = pgTable(
+  "webhook_outbox",
+  {
+    id: id(),
+    eventId: uuid("event_id")
+      .notNull()
+      .references(() => event.id, { onDelete: "cascade" }),
+    url: text("url").notNull(),
+    body: text("body").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    sendAfter: timestamp("send_after", { withTimezone: true }).notNull().defaultNow(),
+    attempts: integer("attempts").notNull().default(0),
+  },
+  (table) => [index("webhook_outbox_event_id_idx").on(table.eventId)],
+);

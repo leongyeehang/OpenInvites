@@ -16,36 +16,43 @@ export function isRegistrationMode(value: unknown): value is RegistrationMode {
 export type InvitationOutcome = "none" | "accepted" | "unusable";
 
 export type SignUpFacts = {
-  // The email is the one OPERATOR_EMAIL names, which may always sign up: the operator's own
-  // account can be made in any mode. Becoming the operator is operatorEmailSeat's to decide.
+  // The email is the one OPERATOR_EMAIL names, which may sign up in any mode once the instance has
+  // an account. Becoming the operator is operatorEmailSeat's to decide.
   byOperatorEmail: boolean;
-  // This sign-up found the instance empty and took it: nobody was there to give it a host invitation.
+  // This sign-up came with the setup link, found the instance empty and took it: nobody was there to
+  // give it a host invitation.
   firstAccount: boolean;
+  hasAccounts: boolean;
   mode: RegistrationMode;
   invitation: InvitationOutcome;
 };
 
-export type SignUpRefusal = "HOST_INVITATION_REQUIRED" | "HOST_INVITATION_UNUSABLE";
+export type SignUpRefusal = "SETUP_LINK_REQUIRED" | "HOST_INVITATION_REQUIRED" | "HOST_INVITATION_UNUSABLE";
 
 // Why a new host is turned away, or null to let them in. Every way of signing up (email, Google,
 // GitHub) comes through here, from the one place Better Auth creates a host (auth/auth.ts).
 export function signUpRefusal(facts: SignUpFacts): SignUpRefusal | null {
-  if (facts.byOperatorEmail || facts.firstAccount || facts.mode === "open" || facts.invitation === "accepted") return null;
+  if (facts.firstAccount) return null;
+  // Before the rest: an account made any other way would leave the setup link dead and the seat empty.
+  if (!facts.hasAccounts) return "SETUP_LINK_REQUIRED";
+  if (facts.byOperatorEmail || facts.mode === "open" || facts.invitation === "accepted") return null;
   return facts.invitation === "unusable" ? "HOST_INVITATION_UNUSABLE" : "HOST_INVITATION_REQUIRED";
 }
 
-export type SignUpNotice = "invitationPending" | "invitationUnusable" | "invitationRequired";
+export type SignUpNotice = "setupLinkNeeded" | "invitationPending" | "invitationUnusable" | "invitationRequired";
 
 // What the sign-up page tells a visitor before they try, given the host invitation this browser
 // was given, if any. It never promises what signUpRefusal would not keep: an empty instance takes
-// its first account without an invitation, so it asks for none.
+// its first account from who opened its setup link, and tells anyone else where that link is.
 export function signUpNotice(facts: {
   mode: RegistrationMode;
   hasAccounts: boolean;
+  setupLink: boolean;
   invitation: "none" | "pending" | "unusable";
 }): SignUpNotice | null {
+  if (!facts.hasAccounts) return facts.setupLink ? null : "setupLinkNeeded";
   if (facts.invitation === "pending") return "invitationPending";
-  if (facts.mode === "open" || !facts.hasAccounts) return null;
+  if (facts.mode === "open") return null;
   return facts.invitation === "unusable" ? "invitationUnusable" : "invitationRequired";
 }
 

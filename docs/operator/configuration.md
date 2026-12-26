@@ -45,7 +45,9 @@ These are read by `compose.yaml` itself rather than by the app.
 
 ### The operator, registration, and host invitations
 
-The first account created on a fresh instance is its operator; there is only ever one. The
+The first account on a fresh instance is its operator; there is only ever one. It is created with
+the setup link the app prints in its log at every start until there is an account
+([install.md](install.md#4-create-your-account)). The link is made from `AUTH_SECRET`. The
 operator finds **Site settings** in the account menu, under their initials in the header of the
 host area (`/instance`); for anyone else that address is a page that does not exist. (The
 interface says "site" where these docs say "instance".)
@@ -96,9 +98,9 @@ and starts Invitation only.
 
 #### Taking the instance back with `OPERATOR_EMAIL`
 
-If someone else created the first account before you did, `OPERATOR_EMAIL` makes an account of
-yours the operator in their place. That address may always sign up, whatever the registration
-mode.
+If the instance's operator is someone else, or an account you can no longer use, `OPERATOR_EMAIL`
+makes an account of yours the operator in their place. That address may sign up whatever the
+registration mode, once the instance has an account; the first is made with the setup link.
 
 1. Set `OPERATOR_EMAIL` to an address of yours that is not public, and not the one in
    `OPERATOR_CONTACT_EMAIL`: whoever proves they hold it becomes the operator. Run
@@ -163,7 +165,8 @@ to their dashboard. The footer's first link, **Powered by OpenInvites**, leads t
 source code on GitHub; if you run a modified version, the licence asks you to offer its source too.
 
 Before the first account exists, the home page is a setup page instead, whatever is stored: **Your
-OpenInvites is ready**, three steps, and one button, **Create the operator account**
+OpenInvites is ready**, three steps, and one button, **Create the operator account**, which works
+for whoever has opened the setup link
 ([install.md](install.md#4-create-your-account)). The first time the operator opens their
 dashboard, a welcome points to the name, registration and limits; it shows once for each
 operator, so one who takes over with `OPERATOR_EMAIL` sees it once too. An instance upgraded from
@@ -653,7 +656,7 @@ runs.
 | `RATE_LIMIT_CONFIRMATION` | `60/1h` | Emails confirming guests' replies (0.9). Generous, since a party often shares one address. Past it a reply is still taken, and only its email is not sent. |
 | `RATE_LIMIT_COMMENT` | `30/10m` | Posting a comment on an event page, and deleting one, by a guest or a host; and writing, changing or removing an album item's caption (0.8). This also bounds the emails that tell hosts about comments. |
 | `RATE_LIMIT_REPORT` | `5/1h` | Sending a report about an event page. This also bounds the emails that tell you about reports. |
-| `RATE_LIMIT_VOTE` | `600/10m` | Giving, moving or taking back a vote in an album. 600 in ten minutes, since a party often shares one address: forty guests at a venue voting in four awards pass 120. |
+| `RATE_LIMIT_VOTE` | `600/10m` | Giving, moving or taking back a vote in an album, and saying what you will bring from a bring list (0.10). 600 in ten minutes, since a party often shares one address: forty guests at a venue voting in four awards pass 120. |
 
 Each limit is written `count/window`, the window in seconds, minutes or hours: `120/1m`,
 `60/10m`, `10/1h`. The defaults are for people, some of whom share an address (an office, a
@@ -764,10 +767,60 @@ ANALYTICS_SNIPPET='<script defer src="https://analytics.example.org/script.js" d
 
 When it is empty, nothing at all is added to any page. OpenInvites itself never sends anything
 to the project or anyone else (ADR-0005): no usage counts, no version checks, no crash reports.
+What you set under [Webhooks](#webhooks) goes to the addresses you name and nowhere else.
 
 The one thing it counts itself is how often each event page was opened by someone other than its
 hosts, which the host sees on the event's page. The count is kept in your database, it counts every
 open of the page including link previews fetched by chat apps, and nothing about it is sent anywhere.
+
+## Webhooks
+
+| Variable | Default | Meaning |
+| --- | --- | --- |
+| `WEBHOOK_URL` | None | Where to send a message when something happens to an event on this site: one or more `http://` or `https://` addresses, separated by spaces. |
+| `WEBHOOK_SECRET` | None | At least 16 characters. Signs every message, so the other app can tell it came from here. |
+
+For telling another app you run, such as Home Assistant, n8n or a chat bot, what happens on the
+site. Unset, nothing is sent. Each message is a `POST` with a JSON body:
+
+```json
+{
+  "id": "0199a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b",
+  "type": "reply.saved",
+  "at": "2027-03-01T09:30:00.000Z",
+  "event": {
+    "id": "0199a1b2-…", "title": "Ada’s birthday", "state": "published",
+    "startsAt": "2027-03-06T11:00:00.000Z", "endsAt": null, "allDay": false,
+    "timeZone": "Asia/Singapore", "location": "Ah Ma’s house",
+    "manageUrl": "https://invites.example.org/events/0199a1b2-…"
+  },
+  "reply": { "name": "Mei Lin", "status": "going", "approval": "approved", "plusOnes": 1 },
+  "previous": null
+}
+```
+
+| `type` | When | Besides `event` |
+| --- | --- | --- |
+| `event.published`, `event.cancelled` | A host published or cancelled an event. | |
+| `reply.saved` | A guest replied, or a reply's name, answer, plus-ones or approval changed, whoever or whatever changed it: a place opening up for a guest on the waitlist too. | `reply`, and `previous`, what it was, or `null` for a new one |
+| `reply.removed` | A reply was removed. | `reply` |
+| `comment.added` | Someone commented. | `comment`: `name`, `body` |
+| `album.waiting` | A guest's photos or video wait for a host's approval. | `album`: `name`, `photos`, `videos` |
+
+With a separate video worker, give it the same two variables: it sends the message about a video
+that waits for approval.
+
+Messages cover every event on the site and are sent whatever the event's own email settings say.
+They hold guests' names and comments, so send them only where you would be happy to keep those.
+They never hold an email address, a phone number, an answer to a question, or the event's link.
+
+Any answer from 200 to 299 counts as received. Otherwise the message is tried again after 1, 5 and
+15 minutes, then 1, 4 and 12 hours, and then dropped; the container's log says so. Messages can
+arrive twice or out of order: `id` is the same each time one is sent, and `at` says when it happened.
+
+With `WEBHOOK_SECRET` set, check a message before you act on it: `X-OpenInvites-Signature` is
+`v1=` and the hex HMAC-SHA256, under your secret, of the `X-OpenInvites-Timestamp` header, a full
+stop, and the body exactly as it arrived. Refuse one whose timestamp is more than a few minutes old.
 
 ## Set by the image
 

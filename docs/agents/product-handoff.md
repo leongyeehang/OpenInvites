@@ -1,6 +1,6 @@
 # OpenInvites product and architecture handoff
 
-**Current stage — 0.9 is built, and waits for release.** Discovery ended on 26 December 2026, when the founder left the direction to Claude and asked for a finished edition. The work is on the branch `trust-and-memories`; package.json still says 0.8.1. Committing, pushing and releasing wait for the founder's word. The [draft release note](../../.scratch/0.9/release-note-0.9.0.md) says what 0.9 does.
+**Current stage — 0.9 is pushed, 0.10 is built, and neither is released.** Discovery ended on 26 December 2026, when the founder left the direction to Claude and asked for a finished edition, then for the rest of the planned features. 0.9 is on the branch `trust-and-memories`, 0.10 on `next-features` after it; package.json still says 0.8.1. Merging and releasing wait for the founder's word. The draft release notes for [0.9](../../.scratch/0.9/release-note-0.9.0.md) and [0.10](../../.scratch/0.10/release-note-0.10.0.md) say what each does.
 
 ## Decisions made
 
@@ -9,6 +9,7 @@
 | A standard open-source, self-hosted product first, built so that a hosted version stays possible | The founder wanted either and asked Claude to choose. A hosted version would need demand nobody has shown yet. |
 | An album is kept until someone deletes it ([ADR-0010](../adr/0010-keep-what-people-made.md)) | Claude's call, on the same terms. New instances keep events for ever; existing ones keep the period they have. |
 | An album's files open only for those the album shows it to ([ADR-0009](../adr/0009-album-files-only-for-who-sees-the-album.md)) | Claude's call: the first finding below. |
+| Webhooks are the operator's to set, not a host's ([ADR-0011](../adr/0011-webhooks-are-the-operators.md)) | Claude's call: a host's address would have the server make requests inside the operator's network. |
 | No telemetry, and no external AI dependency before its privacy, cost, reliability and self-hosting are discussed | The founder's constraints. |
 
 The founder has not hosted a real event with OpenInvites yet. A real gathering is the next step that would teach the most.
@@ -105,15 +106,27 @@ For current comparisons, check [Partiful](https://help.partiful.com/en-us/articl
 - **Portable keepsakes, in part:** the hosts download the album as a ZIP and the guest list as a spreadsheet. The static HTML page is not built.
 - **The morning after:** the guests who said Going and gave an email are sent the way to the album.
 
+### Built in 0.10
+
+- **Waiting for you:** the dashboard gathers replies and photos to approve, failed emails and people who have not replied.
+- **A bring list,** a section of the event page, off until the host writes one.
+- **Inviting the guests of an earlier event again.** Nothing is sent until the host sends it.
+- **A calendar feed** for each reply.
+- **A keepsake:** the static page 0.9 left out.
+- **Webhooks,** set by the operator.
+- **A setup link,** which alone creates the first account.
+
+Not started: anything with AI, which the founder wants to discuss first, and a hosted service.
+
 ## Engineering findings
 
-Observations from the baseline, and where each stands in 0.9.
+Observations from the baseline, and where each stands in 0.10.
 
 - **Private media: done.** The file route asks the album's own viewer rule, and no shared cache may keep an album's file (ADR-0009). A CDN in front needs its `/uploads/` cache cleared once.
 - **Reply and settings saved in two steps: done.** Each is one transaction with its answers or questions.
 - **Mail marked as sent before it was queued: done.** The change and its mail are one transaction, and the hosts see each email to a guest that failed, with Try again and Dismiss.
-- **First account becomes the operator: open.** `OPERATOR_EMAIL` takes an instance back afterwards. There is no setup token.
-- **Product accuracy: open.** The dashboard still counts Going replies as "went", and a personal link still counts a request as an open.
+- **First account becomes the operator: done in 0.10.** Only the setup link in the log creates it.
+- **Product accuracy: done in part.** The dashboard says who said they were going (0.10). A personal link still counts a request as an open.
 - **Operations: open.** Rate limits and upload parts still assume one app container. The upgrade guide covers the extra disk that full-size photos take.
 - **Ownership: done in part.** Downloading an album and keeping events for ever are built. Restoring a backup on a fresh machine has not been rehearsed for 0.9.
 
@@ -141,10 +154,10 @@ The baseline's own table:
 
 | Proposed phase | Intended outcome |
 | --- | --- |
-| 0.9 | Built: trustworthy media access, RSVP and mail reliability, changes that reach guests, album download. Left for later: initial operator setup, album boundaries |
-| 0.10 | A host can see what needs attention and manage people in one place |
+| 0.9 | Built: trustworthy media access, RSVP and mail reliability, changes that reach guests, album download. Left for later: album boundaries |
+| 0.10 | Built: what needs a host's attention, past guests, a bring list, calendars that follow, a keepsake page, webhooks, the setup link |
 | 0.11 | The event page adapts over time |
-| 0.12 | Hosts can export a keepsake page and operators can prove recovery |
+| 0.12 | Operators can prove recovery |
 | 1.0 | Real gatherings and independent installations validate the release |
 | Later | Repeat gatherings, private circles, integrations and sustainable managed hosting |
 

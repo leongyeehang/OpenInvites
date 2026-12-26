@@ -1,7 +1,7 @@
 import { expect, test } from "./test";
-import { createDraft, createPublished, openMore } from "./events";
+import { createDraft, createPublished, openMore, setWhen } from "./events";
 import { signUpVerified } from "./hosts";
-import { closeReply } from "./reply";
+import { closeReply, openMyReply, rsvpSheet } from "./reply";
 
 const EVENT = {
   title: "Ada’s birthday",
@@ -155,5 +155,41 @@ test("a guest who has just replied is offered the calendar there and then", asyn
   await closeReply(page);
   await expect(page.getByRole("link", { name: "Add to calendar" })).toHaveCount(1);
 
+  await host.context.close();
+});
+
+// The calendar feed (0.10): a guest who has replied can have their calendar follow the event. What
+// the app reads follows the host's changes, the guest's answer, and a cancellation.
+test("a guest's calendar can follow the event, whatever becomes of it", async ({ page, browser, request }) => {
+  test.slow();
+  const host = await createPublished(browser, request, "feed", EVENT);
+  await page.goto(host.link);
+  await expect(page.getByRole("link", { name: "in your calendar app" })).toHaveCount(0);
+  await page.getByRole("button", { name: "Going" }).click();
+  await page.getByLabel("Your name").fill("Priya Nair");
+  await page.getByRole("button", { name: "Send RSVP" }).click();
+  await expect(page.getByText("You’re going!")).toBeVisible({ timeout: 15_000 });
+  await closeReply(page);
+
+  const address = (await page.getByRole("link", { name: "in your calendar app" }).first().getAttribute("href"))!;
+  expect(address).toMatch(/^webcal:\/\/.+\/calendar\/[0-9a-f-]{36}\.[\w-]{32}\.ics$/);
+  await expect(page.getByRole("link", { name: "in Google Calendar" }).first()).toHaveAttribute("href", `https://calendar.google.com/calendar/r?${new URLSearchParams({ cid: address })}`);
+  // Read with none of the guest's cookies, as an app does.
+  const url = address.replace("webcal:", "http:");
+  const read = async () => (await request.get(url)).text();
+  expect(await read()).toContain("STATUS:CONFIRMED");
+  expect(await read()).toContain("DTSTART:20270306T110000Z");
+  expect((await request.get(url.replace(/.\.ics$/, (end) => `${end[0] === "A" ? "B" : "A"}.ics`))).status()).toBe(404);
+
+  await setWhen(host.page, { start: "2027-03-07T19:00" });
+  expect(await read()).toContain("DTSTART:20270307T110000Z");
+
+  await openMyReply(page);
+  const flow = rsvpSheet(page);
+  await flow.getByRole("button", { name: "Change my answer" }).click();
+  await page.getByRole("button", { name: "Can’t go" }).click();
+  await flow.getByRole("button", { name: "Send RSVP" }).click();
+  await expect(page.getByText("We’ll miss you.")).toBeVisible({ timeout: 15_000 });
+  expect(await read()).not.toContain("VEVENT");
   await host.context.close();
 });

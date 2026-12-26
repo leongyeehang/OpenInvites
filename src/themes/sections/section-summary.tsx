@@ -11,6 +11,7 @@ const COUNTS = {
   details: null,
   schedule: "sections.count.schedule",
   guests: "sections.count.guests",
+  bring: "sections.count.bring",
   announcements: "sections.count.announcements",
   comments: "sections.count.comments",
   album: "sections.count.album",

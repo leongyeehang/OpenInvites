@@ -24,6 +24,7 @@ import { proveEmail } from "./email-code";
 import { parseHostEdit, parseRsvpForm, type RsvpFormFields } from "./form";
 import { findRsvpOnThisDevice, guestRsvp, type SaveRsvpResult } from "./guest";
 import { repliesAtLimit } from "./limit";
+import { tellWebhooks } from "@/webhooks";
 import { notifyHostsOfRsvp } from "./notify-hosts";
 import { approveRsvp, countHeadcount, countItemsOf, declineRsvp, deleteRsvp, editRsvpAsHost, moveToGoing, saveRsvp } from "./repository";
 import { rsvpCookieName, rsvpCookieOptions } from "./token";
@@ -143,7 +144,7 @@ export async function saveRsvpAction(slug: string, formData: FormData): Promise<
   }
   // Once the RSVP is saved and remembered, so that nothing about the hosts' email can undo either.
   // The hosts hear of what the guest did, not of a promotion it led to.
-  await notifyHostsOfRsvp(event, previous, written);
+  await notifyHostsOfRsvp(event, previous, written, saved.rsvp);
   // The guest list is a reward for answering, so it unlocks without waiting for a reload.
   for (const path of eventPaths(event)) revalidatePath(path);
   return { saved: guestRsvp(saved, waitlistPosition) };
@@ -187,7 +188,7 @@ export async function editGuestAction(
   const changed = await editRsvpAsHost(event.id, rsvpId, parsed.edit);
   if (changed) {
     sendQueuedMail(changed.mailed);
-    await notifyHostsOfRsvp(event, changed.previous, changed.current);
+    await notifyHostsOfRsvp(event, changed.previous, changed.current, changed.stands);
     // A changed email reaches the invite the reply is tied to (repository.ts, editRsvpAsHost).
     if (changed.current.inviteId) revalidatePath(`/events/${eventId}/invites`);
   }
@@ -218,7 +219,10 @@ export async function approveGuestAction(eventId: string, rsvpId: string): Promi
   const event = await findHostEvent(host.id, eventId);
   if (!event || !can(event.role, "guests")) return;
   const approved = await approveRsvp(event.id, rsvpId);
-  if (approved) sendQueuedMail(approved.mailed);
+  if (approved) {
+    sendQueuedMail(approved.mailed);
+    await tellWebhooks(event.id, "reply.saved", { reply: approved.current, previous: approved.previous });
+  }
   revalidatePath(`/events/${eventId}/guests`);
 }
 
@@ -228,7 +232,8 @@ export async function declineGuestAction(eventId: string, rsvpId: string): Promi
   const host = await requireHost();
   const event = await findHostEvent(host.id, eventId);
   if (!event || !can(event.role, "guests")) return;
-  await declineRsvp(event.id, rsvpId);
+  const declined = await declineRsvp(event.id, rsvpId);
+  if (declined) await tellWebhooks(event.id, "reply.saved", { reply: declined.current, previous: declined.previous });
   revalidatePath(`/events/${eventId}/guests`);
 }
 

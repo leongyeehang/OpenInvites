@@ -1,7 +1,7 @@
 import { expect, expectNotFoundAsSent, test, type Browser, type Page } from "./test";
 import { dismissOperatorWelcome, expectSignedInAs, latestMailTo, linkIn, mailCountTo, newHost, offersSiteSettings, PASSWORD, signIn, signUp, submitSignUp, verifyEmail } from "./hosts";
 import { expectNoSeriousViolations } from "./axe";
-import { recreate } from "./instances";
+import { recreate, setupLink } from "./instances";
 
 // Runs against `app-fresh` (compose.yaml), an instance of its own whose database starts empty:
 // who creates the first account, and which registration mode is on, belong to the whole instance.
@@ -35,13 +35,28 @@ async function onPhone(browser: Browser): Promise<Page> {
   return (await browser.newContext(PHONE)).newPage();
 }
 
+// 0.10: an address found before its owner has signed up gives nobody the instance.
+test("a stranger who finds an empty instance is told of the setup link, and cannot take it", async ({ browser, request }) => {
+  const stranger = await onPhone(browser);
+  await stranger.goto("/sign-up");
+  await expect(stranger.getByText("This site has no operator yet. To create the first account, open the setup link in the app’s log.")).toBeVisible();
+  await expectNoSeriousViolations(stranger, "sign-up before the setup link is opened");
+  await submitSignUp(stranger, newHost("stranger"));
+  await expect(stranger.getByText("Open the setup link in the app’s log first, then create the account.")).toBeVisible();
+  await stranger.context().close();
+  await expectNotFoundAsSent(await request.get(`/setup/${"a".repeat(32)}`));
+});
+
 // The first visit to the operator's dashboard (home page, ticket 04) opens a welcome sheet, which
 // hides the page behind it, so the first account's way to Site settings is through it.
 test("the first account on an empty instance is its operator, is welcomed once, and registration starts invitation only", async ({
   browser,
 }) => {
   firstHost = await (await browser.newContext()).newPage();
-  await signUp(firstHost, FIRST);
+  const link = setupLink("app-fresh");
+  await signUp(firstHost, FIRST, link);
+  // Used, the link is a page that does not exist.
+  await expectNotFoundAsSent(await firstHost.request.get(link));
   const welcome = firstHost.getByRole("dialog", { name: "This site is yours" });
   await expect(welcome).toBeVisible();
   await expect(welcome.getByRole("heading", { name: "This site is yours" })).toBeFocused();

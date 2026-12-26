@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "./test";
 import { createDraft, openSettings, publishInEditor, savedAfter } from "./events";
 import { dismissOperatorWelcome, newHost, offersSiteSettings, signUp, toSiteSettings } from "./hosts";
-import { recreate } from "./instances";
+import { recreate, setupLink } from "./instances";
 
 // Runs against `app-no-mail` (compose.yaml): an instance of its own that has no mail, so no email
 // can be verified there. The account OPERATOR_EMAIL names may still sign up, but an operator who
@@ -32,7 +32,7 @@ test("the first account is the operator, and has no way to email a host invitati
   firstHost = await (await browser.newContext()).newPage();
   const host = newHost("no-mail-first");
   firstHostName = host.name;
-  await signUp(firstHost, host);
+  await signUp(firstHost, host, setupLink("app-no-mail"));
   await dismissOperatorWelcome(firstHost);
   await toSiteSettings(firstHost);
   await expect(firstHost.getByLabel("Email (optional)")).toBeVisible();

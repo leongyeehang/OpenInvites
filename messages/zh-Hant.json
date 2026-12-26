@@ -19,7 +19,7 @@
       "stepsTitle": "三個步驟",
       "step1": {
         "title": "建立營運者帳號",
-        "text": "第一個帳號就是營運者。請在分享網址之前完成。"
+        "text": "開啟應用程式記錄裡的設定連結。只有管理伺服器的人能看到它，所以別人無法搶先接管本站。"
       },
       "step2": {
         "title": "為本站命名",
@@ -49,6 +49,7 @@
       "email": "電子郵件",
       "password": "密碼",
       "passwordHint": "至少 8 個字元。",
+      "setupLinkNeeded": "本站還沒有營運者。要建立第一個帳號，請開啟應用程式記錄裡的設定連結。如果你負責營運本站，執行「docker compose logs app」就能看到它。",
       "submit": "建立帳號",
       "haveAccount": "已經有帳號了？",
       "signIn": "登入",
@@ -74,6 +75,7 @@
       "continueWithGoogle": "使用 Google 繼續",
       "continueWithGithub": "使用 GitHub 繼續",
       "HOST_INVITATION_REQUIRED": "本站僅限受邀註冊。要使用 Google 或 GitHub 建立帳號，請先開啟你的主辦人邀請連結，再繼續。",
+      "SETUP_LINK_REQUIRED": "本站還沒有營運者。請先開啟應用程式記錄裡的設定連結，再建立帳號。",
       "HOST_INVITATION_UNUSABLE": "此主辦人邀請已無法使用。請向本站營運者索取新的邀請。",
       "TOO_MANY_REQUESTS": "操作太頻繁了，請稍後再試。",
       "linkTitle": "透過電子郵件取得登入連結",
@@ -134,6 +136,7 @@
       "SESSION_EXPIRED": "登入已逾時，請重新登入。",
       "CREDENTIAL_ACCOUNT_NOT_FOUND": "這個帳號沒有設定密碼。",
       "HOST_INVITATION_REQUIRED": "本站僅限受邀註冊。你需要營運者發出的主辦人邀請，才能建立帳號。",
+      "SETUP_LINK_REQUIRED": "本站還沒有營運者。請先開啟應用程式記錄裡的設定連結，再建立帳號。",
       "HOST_INVITATION_UNUSABLE": "此主辦人邀請已無法使用。請向本站營運者索取新的邀請。",
       "TOO_MANY_REQUESTS": "操作太頻繁了，請稍後再試。",
       "checkFailed": "請先完成人機驗證，再試一次。"
@@ -166,7 +169,7 @@
       "cant": "<n>{count}</n> 人無法參加",
       "toApprove": "<n>{count}</n> 人待核准",
       "places": "{count} / {capacity, plural, other {# 個名額}}",
-      "went": "{count} 人出席",
+      "saidGoing": "{count} 人回覆會去",
       "datePoll": "日期投票進行中",
       "guests": "賓客",
       "edit": "編輯",
@@ -178,6 +181,14 @@
       "firstButton": "開始製作邀請函",
       "albumReminders": {
         "title": "待處理的相簿"
+      },
+      "waiting": {
+        "title": "等你處理",
+        "failedMail": "{count, plural, other {# 封郵件未能寄出}}",
+        "toApprove": "{count, plural, other {# 則回覆待批准}}",
+        "photos": "{count, plural, other {# 張照片或影片待批准}}",
+        "untold": "{count, plural, other {# 位賓客還不知道新的時間或地點}}",
+        "unanswered": "{count, plural, other {# 位受邀者還沒回覆}}"
       }
     }
   },
@@ -693,6 +704,11 @@
       "notifyOnComment": "有賓客留言時寄電子郵件給主辦人",
       "questions": "問題",
       "questionsHint": "賓客回覆時作答，只有主辦人看得到答案。",
+      "bring": {
+        "title": "賓客可以帶什麼",
+        "placeholder": "沙拉\n飲料 x 3\n摺疊椅 x 6",
+        "hint": "每行一樣東西；需要多份就在後面寫 x 和數量。會來的賓客可以在活動頁面上認領。留空則不顯示清單。"
+      },
       "questionAdd": "新增問題",
       "questionPrompt": "問題 {number}",
       "questionPromptHint": "例如：有什麼不吃的嗎？",
@@ -735,6 +751,9 @@
       "questionChoicesRequired": "清單題需要 2 到 10 個選項。",
       "questionChoiceTooLong": "選項太長了。",
       "tooManyQuestions": "一份邀請最多只能有 10 個問題。",
+      "bringWanted": "每樣東西的數量須在 1 到 {wanted, number} 之間。",
+      "bringTooLong": "每樣東西最多 {name, number} 個字元。",
+      "bringTooMany": "清單最多可列 {things, number} 樣東西。",
       "descriptionTooLong": "活動介紹太長了，邀請放不下。",
       "descriptionUnreadable": "無法讀取活動介紹。請先把它複製到安全的地方，再試一次。",
       "limitReached": "你已有 {count, plural, other {# 場活動}}，這是本站允許的上限。刪除一場不再需要的活動，才能再建立新的。",
@@ -771,6 +790,10 @@
       "publishHint": "發布後，任何拿到活動連結的人都能開啟。",
       "duplicate": "複製活動",
       "duplicateHint": "建立一份新的草稿，沿用相同的詳情、外觀、問題、設定和圖片。回覆、專屬邀請、共同主辦人、留言、公告和自訂連結不會複製。",
+      "keepsake": "下載紀念頁",
+      "keepsakeHint": "把邀請、留言、回覆會來的人，以及照片和影片做成一個頁面，在任何電腦上都能開啟，不需要這個網站。裡面沒有電子郵件、電話號碼或問題的回答，可以放心分享。",
+      "keepsakeHidden": "你的相簿對部分賓客隱藏，但其中的照片和影片會包含在內。",
+      "keepsakeFile": "{title} 紀念頁",
       "duplicatedFrom": "複製自「{title}」",
       "publishedHint": "任何持有連結的人都能開啟活動頁面。你做的修改會馬上顯示在那裡。",
       "draftHint": "活動還是草稿時，只有主辦人能開啟這個連結。",
@@ -866,6 +889,24 @@
     "where": "地點",
     "about": "詳情",
     "announcements": "主辦人的話",
+    "bring": {
+      "title": "帶點什麼",
+      "reply": "回覆會來之後，就可以認領要帶的東西。",
+      "needed": "{count, plural, other {還需要 # 份}}",
+      "covered": "已經有人帶了",
+      "you": "你",
+      "youMany": "你（{count, number}）",
+      "many": "{name}（{count, number}）",
+      "take": "我來帶",
+      "more": "再帶一份",
+      "fewer": "少帶一份",
+      "undo": "我會帶",
+      "refused": {
+        "tooFast": "操作太快了，請稍後再試。",
+        "closed": "現在無法更改了。請重新載入頁面查看最新情況。",
+        "full": "最後一份剛被別人認領了。"
+      }
+    },
     "comments": {
       "title": "留言",
       "count": "{count, plural, =0 {還沒有留言} other {# 則留言}}",
@@ -979,6 +1020,7 @@
     "addToCalendar": "加入行事曆",
     "googleCalendar": "Google 日曆",
     "outlook": "Outlook",
+    "followCalendar": "也可以讓行事曆跟隨這場活動，計畫有變時會自動更新：<app>用行事曆 App 訂閱</app>，或<google>用 Google 日曆訂閱</google>。",
     "startsInDays": "{count, plural, other {# 天後開始}}",
     "startsInHours": "{count, plural, other {# 小時後開始}}",
     "startsInMinutes": "{count, plural, =0 {即將開始} other {# 分鐘後開始}}",
@@ -1136,6 +1178,7 @@
       "links": "連結",
       "count": {
         "guests": "{count, plural, =0 {還沒有人} other {預計 # 人}}",
+        "bring": "{count, plural, =0 {都有人帶了} other {還需要 # 份}}",
         "comments": "{count, plural, =0 {還沒有} other {# 則留言}}",
         "album": "{count, plural, =0 {還沒有} other {# 張照片和影片}}",
         "announcements": "{count, plural, other {# 則訊息}}",
@@ -1425,6 +1468,7 @@
       "albumHint": "關閉後，賓客看不到相簿，也無法新增內容。相簿裡的內容不會被刪除。",
       "commentsHint": "關閉後，賓客看不到留言，也無法發表留言。",
       "countdownHint": "開啟後，倒數不再顯示在「時間」下，而是單獨成為一個區塊。",
+      "bringHint": "請在設定裡填寫清單。沒有清單時，賓客不會看到這一欄。",
       "heading": "區塊標題",
       "headingHint": "留空則保留「{name}」。",
       "collapsed": "摺疊",
@@ -1444,6 +1488,7 @@
         "details": "詳情",
         "schedule": "日程",
         "guests": "誰會來",
+        "bring": "帶點什麼",
         "announcements": "公告",
         "comments": "留言",
         "album": "相簿",
@@ -1456,6 +1501,7 @@
         "schedule": "你的日程，依每位賓客所在的時區顯示。",
         "guestsAlways": "誰會來，所有持有連結的人都能看到。",
         "guestsAfterReply": "誰會來，已回覆的賓客能看到。",
+        "bring": "賓客可以帶的東西，以及誰來帶。",
         "announcements": "你在「公告」中發出的內容會顯示在這裡。",
         "comments": "已回覆的賓客在這裡交流。",
         "album": "活動的照片和影片，從活動開始時起。",
@@ -1614,6 +1660,19 @@
     "pasteHint": "每行一人，格式為：名字, 電子郵件, 電話（中英文逗號都可以）。沒有的可以不寫，例如「王小明, wang@example.com」或只寫「李華」。",
     "pasteMake": "產生這些連結",
     "madeMany": "已產生 {count, plural, other {# 個連結}}。",
+    "again": {
+      "title": "邀請以前活動的賓客",
+      "show": "顯示賓客",
+      "hint": "在你寄出之前，不會寄出任何郵件。這裡已經邀請過的人不會列出。",
+      "guests": "再次邀請的賓客",
+      "all": "全部勾選",
+      "none": "全部取消",
+      "noReply": "沒有回覆",
+      "stopped": "已停止接收郵件，請自己把連結傳給對方",
+      "nobody": "那場活動的人都已經在這裡了。",
+      "nobodyTicked": "請勾選要再次邀請的賓客。",
+      "make": "{count, plural, =0 {產生連結} other {產生 # 個連結}}"
+    },
     "full": "這個活動已有 {max} 個專屬邀請，已達上限。要產生新的，請先刪除一個。",
     "empty": "還沒有專屬邀請。",
     "saveLetter": "儲存信件",
@@ -1681,6 +1740,16 @@
       "emailInvalid": "這看起來不像電子郵件地址。",
       "checkFailed": "請先完成人機驗證，再試一次。"
     }
+  },
+  "Keepsake": {
+    "schedule": "行程",
+    "guests": "回覆會來的人",
+    "comments": "留言",
+    "album": "照片和影片",
+    "by": "{name} 新增",
+    "photo": "{name} 新增的照片",
+    "photoUnnamed": "相簿裡的一張照片",
+    "kept": "{date} 保存自 {site}。"
   },
   "Announcements": {
     "title": "公告",

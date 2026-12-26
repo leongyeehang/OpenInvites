@@ -79,7 +79,8 @@ test("README screenshots", async ({ browser }) => {
   await visitor.context().close();
 
   const host = await (await someone(browser, DESKTOP)).newPage();
-  await host.goto("/sign-up");
+  // An empty instance takes its first account from its setup link, which it prints in its log.
+  await host.goto(process.env.SETUP_LINK ?? "/sign-up");
   await submitSignUp(host, HOST);
   await expect(host).toHaveURL(/\/dashboard$/, { timeout: 15_000 });
   await verifyEmail(host, host.request, HOST.email);
