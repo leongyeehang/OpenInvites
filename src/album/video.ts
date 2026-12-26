@@ -160,7 +160,7 @@ export function copyEstimateBytes(size: VideoQuality, durationMs: number): numbe
 }
 
 // Whether a copy may be started (media part review): only while the free-space floor uploads keep
-// (album.ts, storageRoom; MIN_FREE_BYTES) would still be free once it is stored, so Make missing
+// (storage/room.ts; MIN_FREE_BYTES) would still be free once it is stored, so Make missing
 // sizes, which can queue a copy for every video on the site, never fills the disk. A disk the app
 // cannot see (S3) never stops one.
 export function roomForCopy(freeBytes: number | undefined, size: VideoQuality, durationMs: number): boolean {

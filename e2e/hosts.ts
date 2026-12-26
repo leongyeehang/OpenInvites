@@ -88,9 +88,30 @@ export async function offersSiteSettings(page: Page): Promise<boolean> {
   return offered;
 }
 
-export async function mailCountTo(request: APIRequestContext, email: string): Promise<number> {
+export type Mail = { ID: string; Subject: string };
+
+// Every email Mailpit holds for this address, newest first.
+export async function allMailTo(request: APIRequestContext, email: string): Promise<Mail[]> {
   const response = await request.get(`${MAILPIT}/api/v1/search`, { params: { query: `to:${email}` } });
-  return ((await response.json()) as { messages: unknown[] }).messages.length;
+  return ((await response.json()) as { messages: Mail[] }).messages;
+}
+
+// The email that confirms a guest's own reply (0.9), by its subject in each language. Every guest who
+// gives an email has one, so the specs about any other mail count and read without it;
+// confirmation.spec.ts reads it, and that there is one and no more.
+const CONFIRMATION =
+  /^(You’re going: |You’re a maybe: |You’re on the waitlist: |Your reply to .+ is with the host$)|^(你将参加“|你对“.+”的回复(是待定|正在等主办人批准)|你在“.+”的候补名单上)|^(你將參加「|你對「.+」的回覆(是待定|正在等主辦人核准)|你在「.+」的候補名單上)/;
+
+export async function mailTo(request: APIRequestContext, email: string): Promise<Mail[]> {
+  return (await allMailTo(request, email)).filter(({ Subject }) => !CONFIRMATION.test(Subject));
+}
+
+export async function mailText(request: APIRequestContext, { ID }: Mail): Promise<string> {
+  return ((await (await request.get(`${MAILPIT}/api/v1/message/${ID}`)).json()) as { Text: string }).Text.replaceAll("\r\n", "\n");
+}
+
+export async function mailCountTo(request: APIRequestContext, email: string): Promise<number> {
+  return (await mailTo(request, email)).length;
 }
 
 // The newest email Mailpit holds for this address, as plain text. `after` waits for one that
@@ -100,10 +121,9 @@ export async function latestMailTo(request: APIRequestContext, email: string, af
   await expect
     .poll(
       async () => {
-        const response = await request.get(`${MAILPIT}/api/v1/search`, { params: { query: `to:${email}` } });
-        const body = (await response.json()) as { messages: { ID: string }[] };
-        id = body.messages[0]?.ID ?? "";
-        return body.messages.length;
+        const messages = await mailTo(request, email);
+        id = messages[0]?.ID ?? "";
+        return messages.length;
       },
       { timeout: 15_000, message: `an email to ${email}` },
     )

@@ -1,5 +1,5 @@
 import { and, asc, count, eq, inArray, isNotNull, isNull } from "drizzle-orm";
-import { getDb } from "@/db/client";
+import { getDb, type Db } from "@/db/client";
 import { dateOption, dateVote, dateVoter, event } from "@/db/schema";
 import type { Locale } from "@/locale/resolve-locale";
 import { generateEditToken, generateMailToken, hashEditToken } from "@/rsvps/token";
@@ -131,12 +131,15 @@ export async function saveVotes(
 }
 
 // Sets the event's date to the picked candidate's and closes the poll for good, unless it was
-// closed already. Returns the voters who gave an email, to be told, or nothing when the poll was
-// not open.
+// closed already. `tell` queues the email to the voters who gave one, in the same transaction, so a
+// date is never picked with its voters untold. Whether the poll was open to be closed.
+export type MailedVoter = { email: string; mailToken: string; locale: Locale; name: string };
+
 export async function pickDate(
   eventId: string,
   when: { startsAt: Date; endsAt: Date | null; allDay: boolean },
-): Promise<{ email: string; mailToken: string; locale: Locale; name: string }[] | undefined> {
+  tell: (voters: MailedVoter[], tx: Db) => Promise<void>,
+): Promise<boolean> {
   return getDb().transaction(async (tx) => {
     const now = new Date();
     const [picked] = await tx
@@ -144,12 +147,13 @@ export async function pickDate(
       .set({ ...when, pollClosedAt: now, updatedAt: now })
       .where(and(eq(event.id, eventId), isNotNull(event.pollOpenedAt), isNull(event.pollClosedAt)))
       .returning({ id: event.id });
-    if (!picked) return undefined;
+    if (!picked) return false;
     const voters = await tx
       .select({ email: dateVoter.email, mailToken: dateVoter.mailToken, locale: dateVoter.locale, name: dateVoter.name })
       .from(dateVoter)
       .where(and(eq(dateVoter.eventId, eventId), isNotNull(dateVoter.email)));
-    return voters.map((voter) => ({ ...voter, email: voter.email! }));
+    await tell(voters.map((voter) => ({ ...voter, email: voter.email! })), tx);
+    return true;
   });
 }
 

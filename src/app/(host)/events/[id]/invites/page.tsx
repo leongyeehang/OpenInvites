@@ -25,6 +25,7 @@ import { listInvites, type ListedInvite } from "@/invites/repository";
 import { ClientMessages } from "@/locale/client-messages";
 import { translatorFor } from "@/locale/messages";
 import { isMailConfigured } from "@/mail/config";
+import { FailedMailNotice } from "@/mail/failed-mail-notice";
 import { Glass } from "@/themes/glass";
 import { ManageHeading, ManageIntro } from "../manage-heading";
 import { CopyInviteLink } from "./copy-invite-link";
@@ -82,6 +83,7 @@ export default async function InvitesPage({ params }: PageProps<"/events/[id]/in
       >
         <p className="text-muted-foreground">{t("explainer")}</p>
       </ManageIntro>
+      <FailedMailNotice eventId={event.id} />
       {event.inviteOnly && (
         <Alert role="note" className="rounded-2xl border-0 bg-attention-soft px-4 py-3 *:data-[slot=alert-title]:text-attention">
           <AlertTitle>{t("inviteOnlyBanner")}</AlertTitle>

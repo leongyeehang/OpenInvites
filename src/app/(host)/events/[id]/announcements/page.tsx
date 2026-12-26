@@ -20,6 +20,7 @@ import { can } from "@/hosts/role";
 import { formatMoment, formatWhen, isDated } from "@/events/time";
 import { ClientMessages } from "@/locale/client-messages";
 import { isMailConfigured } from "@/mail/config";
+import { FailedMailNotice } from "@/mail/failed-mail-notice";
 import { Glass } from "@/themes/glass";
 import { votingDraft } from "@/voting";
 import { ManageHeading, ManageIntro } from "../manage-heading";
@@ -83,6 +84,7 @@ export default async function AnnouncementsPage({ params, searchParams }: PagePr
           {!mail && <p>{t("noMail")}</p>}
         </div>
       </ManageIntro>
+      <FailedMailNotice eventId={event.id} />
 
       <Glass className="p-4 md:p-5">
         <ClientMessages namespaces={["Announcements"]}>

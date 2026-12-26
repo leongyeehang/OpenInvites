@@ -72,7 +72,7 @@ export async function POST(request: Request, context: RouteContext<"/api/albums/
     // Stored before the row that names them, so no page asks for a file not there.
     await storePhoto(itemId, processed.photo.files);
     if (motion) await getStorage().put(motionSentKey(itemId), bytes.subarray(motion.start, motion.end));
-    const finished = await finishPhotoUpload(upload, { id: itemId, width, height, takenAt, details: { pixels, ...kept }, motion: motion !== undefined }, (locked) => photoStatusFor(locked, viewer));
+    const finished = await finishPhotoUpload(upload, { id: itemId, width, height, takenAt, details: { pixels, ...kept }, motion: motion !== undefined, fullSize: processed.photo.files.full !== undefined }, (locked) => photoStatusFor(locked, viewer));
     await removeDir(dir);
     if (!finished) {
       await removeItemFiles([itemId]);

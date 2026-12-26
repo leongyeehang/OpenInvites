@@ -1,5 +1,5 @@
 import { arrange, createPublished, openArrange, openMore } from "./events";
-import { MAILPIT, latestMailTo, mailCountTo } from "./hosts";
+import { latestMailTo, mailCountTo, mailTo } from "./hosts";
 import { closeReply } from "./reply";
 import { expect, test, type APIRequestContext, type Page } from "./test";
 
@@ -53,8 +53,7 @@ async function deleteComment(page: Page, text: string) {
 }
 
 async function subjectOfLatestMailTo(request: APIRequestContext, email: string): Promise<string | undefined> {
-  const search = await request.get(`${MAILPIT}/api/v1/search`, { params: { query: `to:${email}` } });
-  const { messages } = (await search.json()) as { messages: { Subject: string }[] };
+  const messages = await mailTo(request, email);
   return messages[0]?.Subject;
 }
 

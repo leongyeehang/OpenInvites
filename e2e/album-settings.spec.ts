@@ -1,7 +1,7 @@
 import sharp from "sharp";
 import { expectNoSeriousViolations } from "./axe";
 import { chooseLayout, createPublished, editSettings, openSettings } from "./events";
-import { latestMailTo, MAILPIT, mailCountTo } from "./hosts";
+import { latestMailTo, mailCountTo, mailTo } from "./hosts";
 import { closeReply } from "./reply";
 import { expect, test, type APIRequestContext, type Browser, type Locator, type Page } from "./test";
 
@@ -32,8 +32,7 @@ async function guest(browser: Browser, link: string, name: string, status: "Goin
 }
 
 async function subjectOfLatestMailTo(request: APIRequestContext, email: string): Promise<string | undefined> {
-  const search = await request.get(`${MAILPIT}/api/v1/search`, { params: { query: `to:${email}` } });
-  const { messages } = (await search.json()) as { messages: { Subject: string }[] };
+  const messages = await mailTo(request, email);
   return messages[0]?.Subject;
 }
 
@@ -214,7 +213,7 @@ test("with approval on, a guest's photos wait for the host, who approves one in 
   await host.page.getByRole("alertdialog").getByRole("button", { name: "Delete it" }).click();
   await expect(album(host.page).getByRole("img")).toHaveCount(1, { timeout: 15_000 });
   await expect(host.page.getByRole("heading", { name: "Photos" })).toBeFocused();
-  expect((await request.get(second!)).status()).toBe(404);
+  expect((await host.page.request.get(second!)).status()).toBe(404);
 
   // Two more wait; turning approval off shows them both.
   await priya.reload();

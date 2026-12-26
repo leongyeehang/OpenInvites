@@ -76,6 +76,10 @@ _Avoid_: respondent
 An event's photos, open from its start to the hosts and to guests whose RSVPs are not pending or declined.
 _Avoid_: gallery (the gallery is the posters'), media
 
+**Photo wall**:
+A full-screen page a host shows on a television or projector during the event, cycling through the album's approved photos beside a QR code to the event.
+_Avoid_: slideshow, kiosk, display mode
+
 **Draft**:
 An event the host is still preparing. Its event link does not work for guests yet.
 _Avoid_: unpublished, private, hidden
@@ -143,6 +147,14 @@ _Avoid_: awaiting, unapproved, requested
 **Edit link**:
 A private URL a guest receives after responding that lets them change or withdraw their RSVP.
 _Avoid_: magic link, manage link, token link
+
+**Confirmation**:
+What a guest is shown, and emailed when they gave an address, once their RSVP is saved: their answer, the plan, and their edit link.
+_Avoid_: receipt, ticket, acknowledgement
+
+**Plan**:
+When and where an event is, as its guests know it. A change to it is one the host may tell them of.
+_Avoid_: details, logistics
 
 **Headcount**:
 The number of people expected at an event: every Going guest plus their plus-ones. Maybe does not count.

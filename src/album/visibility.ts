@@ -41,6 +41,13 @@ export function photoScope(view: Exclude<AlbumView, "locked">, viewer: Exclude<A
   return view === "open" ? { approved: true, own: viewer.rsvpId } : { own: viewer.rsvpId };
 }
 
+// Whether one item is within it, as listing them decides it (repository.ts, inScope), for a file
+// asked for by its address (serve.ts).
+export function inPhotoScope(scope: PhotoScope, item: { status: PhotoStatus; rsvpId: string | null }): boolean {
+  if (scope === "all") return true;
+  return ("approved" in scope && item.status === "approved") || item.rsvpId === scope.own;
+}
+
 // The status a new photo is added with: pending, from a guest, while the host approves photos; a
 // host's own photos are approved at once, as are everyone's while approval is off.
 export function photoStatusFor(event: { albumApprovalRequired: boolean }, viewer: AlbumViewer): PhotoStatus {

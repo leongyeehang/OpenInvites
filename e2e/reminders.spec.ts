@@ -1,6 +1,6 @@
 import { expect, test, type APIRequestContext, type Browser, type Page } from "./test";
 import { createDraft, type DraftFields, openSettings, publishInEditor } from "./events";
-import { MAILPIT, mailCountTo, newHost, signUpVerified } from "./hosts";
+import { MAILPIT, mailCountTo, mailTo, newHost, signUpVerified } from "./hosts";
 
 // Automatic reminders (ticket 04): guests who gave an email are reminded the day before if they
 // said Going (and a week before if they said Maybe), queued by the app's own mail worker, which
@@ -48,8 +48,7 @@ async function reply(browser: Browser, link: string, status: "Going" | "Maybe", 
 }
 
 async function onlyMailTo(request: APIRequestContext, email: string) {
-  const search = await request.get(`${MAILPIT}/api/v1/search`, { params: { query: `to:${email}` } });
-  const { messages } = (await search.json()) as { messages: { ID: string; Subject: string }[] };
+  const messages = await mailTo(request, email);
   expect(messages).toHaveLength(1);
   const message = (await (await request.get(`${MAILPIT}/api/v1/message/${messages[0].ID}`)).json()) as { Text: string };
   return { subject: messages[0].Subject, text: message.Text.trimEnd() };

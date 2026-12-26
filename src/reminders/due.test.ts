@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { remindersDue, type ReminderEvent } from "./due";
+import { followUpDue, followUpTime, remindersDue, remindersToRepeat, type FollowedUpEvent, type ReminderEvent } from "./due";
 
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
@@ -114,5 +114,57 @@ describe("an event with no date", () => {
   it("is never reminded", () => {
     expect(remindersDue(event({ startsAt: null }), WEEK_BEFORE)).toEqual([]);
     expect(remindersDue(event({ startsAt: null }), DAY_BEFORE)).toEqual([]);
+  });
+});
+
+describe("remindersToRepeat", () => {
+  const moved = (startsAt: Date) => ({ startsAt, allDay: false, timeZone: "Asia/Singapore" });
+
+  it("lets an event put off remind its guests again, each reminder whose time is ahead", () => {
+    expect(remindersToRepeat(moved(at(START, 14 * DAY)), START)).toEqual({ weekReminderSentAt: null, dayReminderSentAt: null });
+    expect(remindersToRepeat(moved(at(START, 3 * DAY)), START)).toEqual({ dayReminderSentAt: null });
+  });
+
+  it("reminds nobody twice of an event moved nearer than its reminders", () => {
+    expect(remindersToRepeat(moved(at(START, HOUR)), START)).toEqual({});
+  });
+});
+
+describe("the morning after", () => {
+  const over = (startsAt: string, endsAt: string | null = null, allDay = false) => ({ startsAt: new Date(startsAt), endsAt: endsAt ? new Date(endsAt) : null, allDay, timeZone: "Asia/Singapore" });
+  const party = (overrides: Partial<FollowedUpEvent> = {}): FollowedUpEvent => ({
+    ...over("2027-03-13T11:00:00Z", "2027-03-13T15:00:00Z"),
+    state: "published",
+    followUpEnabled: true,
+    followUpSentAt: null,
+    publishedAt: new Date("2027-02-01T03:00:00Z"),
+    albumVisibility: "replied",
+    ...overrides,
+  });
+  const MORNING = new Date("2027-03-14T02:00:00Z");
+
+  it("is ten the next morning, in the event's zone, for a party over at eleven at night", () => {
+    expect(followUpTime(party() as ReturnType<typeof over>)).toEqual(MORNING);
+  });
+
+  it("is the same morning for one over at two, and the next for one over at noon or that lasted the day", () => {
+    expect(followUpTime(over("2027-03-13T11:00:00Z", "2027-03-13T18:00:00Z"))).toEqual(MORNING);
+    expect(followUpTime(over("2027-03-13T02:00:00Z", "2027-03-13T04:00:00Z"))).toEqual(MORNING);
+    expect(followUpTime(over("2027-03-12T16:00:00Z", null, true))).toEqual(MORNING);
+  });
+
+  it("is due from then for two days, once", () => {
+    expect(followUpDue(party(), at(MORNING, -60_000))).toBe(false);
+    expect(followUpDue(party(), MORNING)).toBe(true);
+    expect(followUpDue(party(), at(MORNING, 2 * DAY - 60_000))).toBe(true);
+    expect(followUpDue(party(), at(MORNING, 2 * DAY))).toBe(false);
+    expect(followUpDue(party({ followUpSentAt: MORNING }), MORNING)).toBe(false);
+  });
+
+  it("is not for an event switched off, not published, with an album its guests cannot see, or published once it was over", () => {
+    expect(followUpDue(party({ followUpEnabled: false }), MORNING)).toBe(false);
+    expect(followUpDue(party({ state: "cancelled" }), MORNING)).toBe(false);
+    expect(followUpDue(party({ albumVisibility: "hosts" }), MORNING)).toBe(false);
+    expect(followUpDue(party({ publishedAt: MORNING }), MORNING)).toBe(false);
   });
 });

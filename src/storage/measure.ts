@@ -1,9 +1,8 @@
 import { and, count, eq, isNull } from "drizzle-orm";
-import { PHOTO_FILES } from "@/album/files";
 import { getDb, type Db } from "@/db/client";
 import { photo, upload } from "@/db/schema";
-import { RENDITIONS } from "@/uploads/renditions";
 import { getStorage } from "./storage";
+import { filesOf } from "./strays";
 
 // The one-time measuring after the 0.7 upgrade (M7 ticket 02): items and pictures from before it
 // have no recorded size, so the first start after it reads each one's files from storage, in the
@@ -12,17 +11,12 @@ import { getStorage } from "./storage";
 
 export type Unsized = { id: string; kind: "photo" | "picture" };
 
-const FILES: Record<Unsized["kind"], readonly string[]> = {
-  photo: Object.values(PHOTO_FILES).map((each) => each.file),
-  picture: Object.values(RENDITIONS).map((each) => each.file),
-};
-
 // The stored files of each row summed, a missing file counting nothing, so a row whose files are
 // all gone is measured as 0 and never asked about again.
 export async function measureUnsized(rows: Unsized[], stat: (key: string) => Promise<{ size: number } | undefined>): Promise<{ id: string; bytes: number }[]> {
   return Promise.all(
     rows.map(async ({ id, kind }) => {
-      const sizes = await Promise.all(FILES[kind].map((file) => stat(`${id}-${file}`)));
+      const sizes = await Promise.all(filesOf(kind).map((file) => stat(`${id}-${file}`)));
       return { id, bytes: sizes.reduce((total, each) => total + (each?.size ?? 0), 0) };
     }),
   );

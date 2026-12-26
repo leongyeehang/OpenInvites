@@ -47,7 +47,7 @@ test("the first account on an empty instance is its operator, is welcomed once, 
   await expect(welcome.getByRole("heading", { name: "This site is yours" })).toBeFocused();
   await expect(welcome.getByText("Not set: the home page says “OpenInvites”")).toBeVisible();
   await expect(welcome.getByText("Invitation only", { exact: true })).toBeVisible();
-  await expect(welcome.getByText("50 events per host · kept 365 days after they end")).toBeVisible();
+  await expect(welcome.getByText("50 events per host · kept for ever")).toBeVisible();
   await expect(welcome.locator("img")).toHaveAttribute("alt", "");
 
   // An open sheet is as accessible at a phone's width as at a desktop's.

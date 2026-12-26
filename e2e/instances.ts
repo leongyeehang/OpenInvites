@@ -22,7 +22,6 @@ export function exec(service: string, ...command: string[]): string {
 // follow it keep refreshing however busy or idle the queue is. Gives back its release.
 export function holdMotionPending(photoId: string): () => void {
   if (!/^[0-9a-f-]{36}$/.test(photoId)) throw new Error(`not an item's id: ${photoId}`);
-  const sql = (statement: string) => exec("db", "psql", "-U", "openinvites", "-d", "openinvites", "-v", "ON_ERROR_STOP=1", "-c", statement);
   sql(`insert into video_job (photo_id, work, leased_at, leased_by) values ('${photoId}', 'motion', now(), 'e2e')`);
   return () => void sql(`delete from video_job where photo_id = '${photoId}' and leased_by = 'e2e'`);
 }
@@ -51,4 +50,10 @@ function ffprobe(bytes: Buffer, service: string, ask: string): unknown {
   const probe = `ffprobe -v error ${ask} -of json -i pipe:0; status=$?; cat > /dev/null; exit $status`;
   const out = execFileSync("docker", ["compose", "--profile", "test", "exec", "-T", service, "sh", "-c", probe], { input: bytes, stdio: "pipe" });
   return JSON.parse(out.toString());
+}
+
+// One statement against the shared instance's database, for the few states a test cannot reach by
+// waiting: an event published before it was over, and an email the worker has given up on.
+export function sql(statement: string): string {
+  return exec("db", "psql", "-U", "openinvites", "-d", "openinvites", "-v", "ON_ERROR_STOP=1", "-At", "-c", statement);
 }

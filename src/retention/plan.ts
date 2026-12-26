@@ -1,7 +1,8 @@
 import { eventEnd, isDated, type EventTime, type MaybeDated } from "../events/time";
 
-// How long the instance keeps an event once it has ended (spec, "Retention"): a year unless the
-// operator chooses otherwise on the instance settings page, from 30 days to ten years, or for ever.
+// How long the instance keeps an event once it has ended (spec, "Retention"): until its hosts delete
+// it (ADR-0010), unless the operator sets a period on the instance settings page, from 30 days to
+// ten years, for which a year is offered first. Instances from before 0.9 keep the year they had.
 // Its hosts are warned 30 days before, and nothing is deleted sooner than 30 days after they were.
 export const DEFAULT_RETENTION_DAYS = 365;
 export const RETENTION_MIN_DAYS = 30;

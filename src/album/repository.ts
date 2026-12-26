@@ -48,8 +48,8 @@ function inScope(scope: PhotoScope): SQL | undefined {
 // How many items an album holds, failed videos aside (M7 ticket 05), or how many of them have one status. The count shown to someone
 // the album is locked to counts approved photos only; the operator's limit counts them all, since
 // a photo waiting for approval takes its place.
-export async function countPhotos(eventId: string, status?: PhotoStatus): Promise<number> {
-  const [{ held }] = await getDb()
+export async function countPhotos(eventId: string, status?: PhotoStatus, db: Db = getDb()): Promise<number> {
+  const [{ held }] = await db
     .select({ held: count() })
     .from(photo)
     .where(and(eq(photo.eventId, eventId), status ? eq(photo.status, status) : ne(photo.status, "failed")));
@@ -280,7 +280,7 @@ async function noPhotoLeftIn(batch: string, tx: Db): Promise<boolean> {
 // stored as sent gets a `motion` job beside it (M8 ticket 08), which makes it a live photo.
 export async function finishPhotoUpload(
   upload: AlbumUpload,
-  item: { id: string; width: number; height: number; takenAt: Date | null; details: ItemDetails; motion: boolean },
+  item: { id: string; width: number; height: number; takenAt: Date | null; details: ItemDetails; motion: boolean; fullSize: boolean },
   statusFor: (locked: { albumApprovalRequired: boolean }) => PhotoStatus,
 ): Promise<{ status: PhotoStatus; lastPhotoOfBatch: boolean } | undefined> {
   return getDb().transaction(async (tx) => {
@@ -294,6 +294,7 @@ export async function finishPhotoUpload(
       rsvpId: upload.rsvpId,
       hostId: upload.hostId,
       kind: "photo",
+      fullSize: item.fullSize,
       width: item.width,
       height: item.height,
       bytes: upload.size,

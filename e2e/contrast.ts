@@ -87,10 +87,11 @@ export async function expectHoverEdgeStandsOut(page: Page, button: Locator) {
   expect(standsOut, `the hovered edge of ${button}`).toBeGreaterThanOrEqual(3);
 }
 
-// The 12px to the left of an element, at half its height, as it is on screen, once whatever is
-// fading in or out has finished.
+// The whole pixels within 12px of an element's left edge, at half its height, as it is on screen,
+// once whatever is fading in or out has finished. Eleven of them: an element seldom starts on a whole
+// pixel, and a twelfth would then reach past the 12px, off the veil that Sign out sits on.
 async function stripBeside(page: Page, element: Locator) {
-  return stripAt(page, element, -12, 12);
+  return stripAt(page, element, -11, 11);
 }
 
 // The 6px across an element's left edge, 2px outside it to 4px inside, at half its height.

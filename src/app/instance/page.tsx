@@ -23,6 +23,8 @@ import { areaLook } from "@/instance/site-look";
 import { formatSize } from "@/lib/sizes";
 import { ClientMessages } from "@/locale/client-messages";
 import { isMailConfigured } from "@/mail/config";
+import { failedMail } from "@/mail/failed";
+import { retryAllFailedMailAction } from "@/mail/failed-actions";
 import { countUnhandledReports } from "@/reports/repository";
 import { storageConfig } from "@/storage/config";
 import { unmeasuredCount } from "@/storage/measure";
@@ -44,7 +46,7 @@ export async function generateMetadata(): Promise<Metadata> {
 
 export default async function InstancePage() {
   const host = await requireOperator();
-  const [t, locale, home, mode, limits, switches, invitations, unhandledReports, storage] = await Promise.all([
+  const [t, locale, home, mode, limits, switches, invitations, unhandledReports, storage, unsent] = await Promise.all([
     getTranslations("Instance"),
     getLocale(),
     homePage(),
@@ -54,6 +56,7 @@ export default async function InstancePage() {
     listHostInvitations(),
     countUnhandledReports(),
     storageFacts(),
+    failedMail(),
   ]);
   const now = new Date();
 
@@ -71,6 +74,26 @@ export default async function InstancePage() {
           </Button>
         </Veil>
       </div>
+      {/* First, as nothing else on the page is broken: often a wrong password or a refused sender,
+          which what the server said tells. */}
+      {unsent.count > 0 && (
+        <Card id="failed-mail">
+          <CardHeader>
+            <CardTitle>
+              <h2>{t("mail.title")}</h2>
+            </CardTitle>
+            <CardDescription>{t("mail.description", { count: unsent.count })}</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <form action={retryAllFailedMailAction} className="flex flex-col items-start gap-3 text-sm">
+              {unsent.lastError && <p className="max-w-full break-words">{t("mail.lastError", { error: unsent.lastError })}</p>}
+              <Button type="submit" variant="outline">
+                {t("mail.retry")}
+              </Button>
+            </form>
+          </CardContent>
+        </Card>
+      )}
       <Card id="home-page">
         <CardHeader>
           <CardTitle>

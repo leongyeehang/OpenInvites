@@ -114,8 +114,9 @@ test("the operator switches the album off: hosts and guests are not shown it, an
   await expect(album(operator)).toHaveCount(0);
   const refused = await ask(apiOf(priya, link), [{ name: "cake.jpg", size: 1000, type: "image/jpeg" }]);
   expect(refused).toEqual({ status: 409, body: { error: "closed" } });
-  // The photo is kept.
-  expect((await request.get(thumb)).status()).toBe(200);
+  // The photo is kept, and opens for its event's hosts alone.
+  expect((await operator.request.get(thumb)).status()).toBe(200);
+  expect((await priya.request.get(thumb)).status()).toBe(404);
 
   // The host's Settings sheet leaves out the Album group, and the rest still saves.
   await toEditor(operator);
@@ -234,7 +235,7 @@ test("with videos off, an album takes photos only, a video is refused, and a vid
 });
 
 // Review Focus 1: the Album switched off between two parts of a guest's upload.
-test("the Album switched off while an upload is half sent: the next part and the finish are refused, nothing in the album is deleted, and with it on again a new upload is accepted", async ({ browser, request }) => {
+test("the Album switched off while an upload is half sent: the next part and the finish are refused, nothing in the album is deleted, and with it on again a new upload is accepted", async ({ browser }) => {
   test.slow();
   const mei = await guestGoing(browser, videoEvent, "Mei Tan");
   const api = apiOf(mei, videoEvent);
@@ -257,7 +258,7 @@ test("the Album switched off while an upload is half sent: the next part and the
   await switchFeature(operator, "Album", true);
   await mei.reload();
   await expect(album(mei).locator('li[data-item="video"][data-state="ready"]')).toBeVisible();
-  expect((await request.get(kept!)).status()).toBe(200);
+  expect((await mei.request.get(kept!)).status()).toBe(200);
   const again = await ask(api, [{ name: "cake.jpg", size: 1000, type: "image/jpeg" }]);
   expect(again.status).toBe(200);
   expect(again.body.uploads).toEqual([expect.objectContaining({ ok: true })]);

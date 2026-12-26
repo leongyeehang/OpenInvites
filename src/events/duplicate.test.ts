@@ -30,6 +30,7 @@ const source: Event = {
   notifyOnRsvp: false,
   locale: "en",
   remindersEnabled: false,
+  followUpEnabled: false,
   views: 0,
   publishedAt: new Date("2027-01-01T00:00:00Z"),
   weekReminderSentAt: new Date("2027-02-27T00:00:00Z"),
@@ -61,6 +62,8 @@ const source: Event = {
   sections: { sections: [{ kind: "album", collapsed: false, heading: "Photos", style: "grid" }] },
   albumEnabled: false,
   createdAt: new Date("2026-12-01T00:00:00Z"),
+  followUpSentAt: null,
+  earlierPlans: null,
   updatedAt: new Date("2026-12-02T00:00:00Z"),
 };
 
@@ -99,6 +102,7 @@ describe("duplicateInput", () => {
       guestListVisibility: "hidden",
       notifyOnRsvp: false,
       remindersEnabled: false,
+  followUpEnabled: false,
       commentsEnabled: false,
       notifyOnComment: false,
       albumVisibility: "hosts",

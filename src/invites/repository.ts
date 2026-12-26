@@ -188,6 +188,17 @@ export async function listUnsentInvites(eventId: string): Promise<{ id: string }
     .where(and(eq(invite.eventId, eventId), isNotNull(invite.email), isNull(invite.sentAt), isNull(invite.mailStoppedAt), isNull(invite.rsvpId)));
 }
 
+// The invites whose invitation went out and that nobody has replied through, to be told when what it
+// said has changed (events/tell-guests.ts), but for those whose guest has stopped mail.
+export async function listInvitedUnreplied(eventId: string, db: Db = getDb()): Promise<{ email: string; mailToken: string; token: string; sentAt: Date | null }[]> {
+  const rows = await db
+    .select({ email: invite.email, mailToken: invite.mailToken, token: invite.token, sentAt: invite.sentAt })
+    .from(invite)
+    .where(and(eq(invite.eventId, eventId), isNotNull(invite.email), isNotNull(invite.sentAt), isNull(invite.mailStoppedAt), isNull(invite.rsvpId)))
+    .orderBy(asc(invite.createdAt), asc(invite.id));
+  return rows.flatMap(({ email, mailToken, ...rest }) => (email && mailToken ? [{ email, mailToken, ...rest }] : []));
+}
+
 // What the stop link at the foot of an invitation shows (app/m/[token]): the event's title, the
 // email the host gave, and whether its guest has stopped mail, through this link or through their
 // reply's (invite.ts, mailStopped), and nothing else of the invite. A stopped invite keeps its

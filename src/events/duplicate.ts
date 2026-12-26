@@ -43,6 +43,7 @@ export function duplicateInput(
       guestListVisibility: source.guestListVisibility,
       notifyOnRsvp: source.notifyOnRsvp,
       remindersEnabled: source.remindersEnabled,
+      followUpEnabled: source.followUpEnabled,
       commentsEnabled: source.commentsEnabled,
       notifyOnComment: source.notifyOnComment,
       albumVisibility: source.albumVisibility,

@@ -142,6 +142,7 @@ describe("the messages each page sends to the browser", () => {
     expect(used.get("Rsvp")).toEqual([
       "app/e/[slug]/broadsheet-ballot.tsx",
       "app/e/[slug]/broadsheet-receipt.tsx",
+      "app/e/[slug]/use-rsvp-flow.ts",
       "app/e/[slug]/rsvp-flow.tsx",
       "app/e/[slug]/thread-composer.tsx",
     ]);

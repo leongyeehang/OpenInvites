@@ -12,15 +12,15 @@ beforeEach(() => {
 
 describe("guestMail", () => {
   it("ends an email about a reply with why the guest got it, as it always has, and the stop link", async () => {
-    const mail = guestMail(GUEST, EVENT, CONTENT, await translatorFor("en"));
-    expect(mail).toMatchObject({ eventId: EVENT.id, to: GUEST.email, subject: CONTENT.subject });
+    const mail = guestMail(GUEST, EVENT, CONTENT, await translatorFor("en"), "reminder");
+    expect(mail).toMatchObject({ eventId: EVENT.id, to: GUEST.email, subject: CONTENT.subject, kind: "reminder", mailToken: GUEST.mailToken });
     expect(mail.text).toBe(
       "The words above the footer.\n\nYou’re getting this because your email is on your reply to Ada’s supper club. To stop emails about this event: https://invites.example/m/AbCdEfGhIjKlMnOpQrStUvWx",
     );
   });
 
   it("ends an invitation with the invitation's footer, which points at no reply, and the stop link", async () => {
-    const mail = guestMail(GUEST, EVENT, CONTENT, await translatorFor("en"), "Mail.invitationFooter");
+    const mail = guestMail(GUEST, EVENT, CONTENT, await translatorFor("en"), "invitation");
     expect(mail.text.startsWith("The words above the footer.\n\n")).toBe(true);
     expect(mail.text).not.toContain("your reply");
     expect(mail.text).toContain("Ada’s supper club");

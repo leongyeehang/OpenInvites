@@ -341,10 +341,10 @@
       "maxSiteStorageGb": "Storage for the site (GB)",
       "maxSiteStorageGbHint": "How much every album and every host’s picture may take together. Uploads are refused when the site is full, or when its disk has under 1 GB free.",
       "retentionDays": "Keep events for",
-      "retentionDaysHint": "Days after an event ends, from 30 to 3,650, before it is deleted with its guest list and everything else about it. Its hosts are warned 30 days before, and nothing is deleted sooner than 30 days after the warning.",
+      "retentionDaysHint": "Days after an event ends, from 30 to 3,650, before it is deleted with its guest list, its album and everything else about it. Its hosts are warned 30 days before, and nothing is deleted sooner than 30 days after the warning.",
       "keepForever": "Keep forever",
       "albumReminderDefaultDays": "Remind hosts about albums after",
-      "albumReminderDefaultDaysHint": "Days after an event ends before its hosts are reminded to empty its album or keep it. New events start with this; a host can change it for their event. Nothing is deleted on its own.",
+      "albumReminderDefaultDaysHint": "Days after an event ends before its hosts are reminded to empty its album or keep it. New events start with this; a host can change it for their event. The reminder itself deletes nothing.",
       "remindNever": "Never",
       "submit": "Save",
       "saved": "Saved.",
@@ -372,6 +372,12 @@
       "videosNoFfmpeg": "This server has no usable ffmpeg, so videos stay off whatever this says.",
       "submit": "Save",
       "saved": "Saved."
+    },
+    "mail": {
+      "title": "Email that could not be sent",
+      "description": "{count, plural, one {# email} other {# emails}} could not be sent, after trying for most of a day. Each is deleted a month after it failed.",
+      "lastError": "What the mail server last said: {error}",
+      "retry": "Try them all again"
     },
     "storage": {
       "title": "Storage",
@@ -561,11 +567,11 @@
     },
     "retentionWarning": {
       "subject": "{title} will be deleted on {date}",
-      "body": "{title} will be deleted on {date}, with its guest list and everything else about it.\n\nEvents on this site are kept {days, plural, one {# day} other {# days}} after they end; that is the site’s rule for every event.\n\nTo keep the details for another time, open the event before then and choose Duplicate. The copy keeps the details, look, questions and settings, but not the guests. Give it its new date.\n\nYour event:\n{url}"
+      "body": "{title} will be deleted on {date}, with its guest list, its album and everything else about it.\n\nEvents on this site are kept {days, plural, one {# day} other {# days}} after they end; that is the site’s rule for every event.\n\nTo keep the details for another time, open the event before then and choose Duplicate. The copy keeps the details, look, questions and settings, but not the guests. Give it its new date.\n\nTo keep its photos and videos, choose Download the album in the event’s settings. The guest list can be downloaded from its own page.\n\nYour event:\n{url}"
     },
     "albumReminder": {
       "subject": "Empty or keep the album of {title}?",
-      "body": "You asked to be reminded about the album {days, plural, one {# day} other {# days}} after {title}. It holds {photos, plural, =0 {no photos} one {# photo} other {# photos}} and {videos, plural, =0 {no videos} one {# video} other {# videos}} ({size}).\n\nNothing is deleted on its own: open the event and choose Empty the album to free the space, or Keep it.\n\nYour event:\n{url}\n\nTo stop these reminders, choose Never under “Remind me about the album” in the event’s settings."
+      "body": "You asked to be reminded about the album {days, plural, one {# day} other {# days}} after {title}. It holds {photos, plural, =0 {no photos} one {# photo} other {# photos}} and {videos, plural, =0 {no videos} one {# video} other {# videos}} ({size}).\n\nThis reminder deletes nothing. Open the event and choose Empty the album to free the space, or Keep it.\n\nYour event:\n{url}\n\nTo stop these reminders, choose Never under “Remind me about the album” in the event’s settings."
     },
     "albumCleared": {
       "subject": "The site’s operator cleared the album of {title}",
@@ -574,6 +580,18 @@
     "dateSet": {
       "subject": "The date is set: {title}",
       "body": "Hi {name},\n\nThe host has picked the date for {title}: {when}.\n\nLet them know if you can come:\n{url}"
+    },
+    "confirmation": {
+      "subject": "{state, select, pending {Your reply to {title} is with the host} waitlisted {You’re on the waitlist: {title}} going {You’re going: {title}} other {You’re a maybe: {title}}}",
+      "body": "Hi {name},\n\n{state, select, pending {Your reply to {title} is waiting for the host’s approval. You’ll get an email when they approve it.} waitlisted {You’re on the waitlist for {title}. You’ll get an email if a place opens up.} going {You’re going to {title}.} other {You said Maybe to {title}.}}{plusOnes, plural, =0 {} one { That’s you and # plus-one.} other { That’s you and # plus-ones.}}{dated, select, yes {\n\nWhen: {when}{located, select, yes {\nWhere: {location}} other {}}} other {{located, select, yes {\n\nWhere: {location}} other {}}}}\n\nThis is your own link. It opens the event and changes your reply, on any device, so keep it to yourself:\n{url}"
+    },
+    "followUp": {
+      "subject": "Photos from {title}",
+      "body": "Thank you for coming to {title}.\n\n{items, plural, =0 {The album is open, and nobody has added to it yet. If you took photos or videos, yours can be the first:} one {There is # photo or video in the album. See it, and add yours:} other {There are # photos and videos in the album. See them, and add yours:}}\n{url}"
+    },
+    "planChanged": {
+      "subject": "{changed, select, when {New time} where {New place} other {New time and place}}: {title}",
+      "body": "The host has changed {changed, select, when {the time} where {the place} other {the time and place}} of {title}.\n\n{changed, select, where {When, as before: {when}} other {New time: {when}\nBefore: {whenBefore}}}{changed, select, when {{located, select, yes {\n\nWhere, as before: {location}} other {}}} other {\n\nNew place: {located, select, yes {{location}} other {not said yet}}{locatedBefore, select, yes {\nBefore: {locationBefore}} other {}}}}\n\nSee the event, and change your reply if you need to:\n{url}"
     },
     "invitation": {
       "subject": "{host} invited you to {title}",
@@ -670,6 +688,7 @@
       },
       "notifyOnRsvp": "Email the hosts when a guest replies",
       "remindersEnabled": "Remind guests by email (a week before to Maybe, the day before to Going)",
+      "followUpEnabled": "Thank guests by email the morning after, with a link to the album (to Going)",
       "askEmailHint": "Guests get email only if you ask for their email on the RSVP form.",
       "notifyOnComment": "Email the hosts when a guest comments",
       "questions": "Questions",
@@ -771,13 +790,14 @@
       "deleteConfirm": "Delete it",
       "share": "Share",
       "announcements": "Announcements",
+      "wall": "Photo wall",
       "hosts": "Hosts",
       "coHost": "Co-host",
       "leave": "Leave this event"
     },
     "album": {
       "remind": "Remind me about the album",
-      "remindHint": "On that day you’re reminded here and by email to empty the album or keep it. Nothing is deleted on its own.",
+      "remindHint": "On that day you’re reminded here and by email to empty the album or keep it. The reminder itself deletes nothing.",
       "days": "{count, plural, one {# day} other {# days}} after the event",
       "never": "Never",
       "empty": "Empty the album",
@@ -786,7 +806,19 @@
       "emptyConfirm": "Delete them",
       "cancel": "Never mind",
       "noticeText": "The album holds {photos, plural, one {# photo} other {# photos}} and {videos, plural, one {# video} other {# videos}} ({size}). Empty it or keep it.",
-      "keep": "Keep it"
+      "keep": "Keep it",
+      "download": "Download the album",
+      "downloadHint": "Every photo and video in one ZIP file, photos at full size. Photos added before version 0.9 are kept at up to 2048 pixels.",
+      "waitingFolder": "Waiting for approval"
+    },
+    "planChange": {
+      "text": "Your guests still have {changed, select, when {the old time} where {the old place} other {the old time and place}}.",
+      "email": "Email {count, plural, one {# guest} other {# guests}}",
+      "unreachable": "{count, plural, one {# guest can’t be emailed from here. Send them a message yourself.} other {# guests can’t be emailed from here. Send them a message yourself.}}",
+      "copy": "Copy a message",
+      "copied": "Copied",
+      "dismiss": "They already know",
+      "tooFast": "You’re going too fast. Try again shortly."
     },
     "verify": {
       "title": "Verify your email first",
@@ -1518,10 +1550,15 @@
     "saved": "Saved.",
     "remove": "Remove",
     "removeTitle": "Remove {name}?",
-    "removeText": "Their RSVP goes and their edit link stops working. This cannot be undone.",
+    "removeText": "Their RSVP goes, with their comments and every photo and video they added, and their edit link stops working. This cannot be undone.",
     "cancel": "Cancel",
     "confirmRemove": "Remove guest",
     "live": "This list updates on its own as guests reply.",
+    "export": {
+      "download": "Download as a spreadsheet",
+      "plusOneNames": "Names of plus-ones",
+      "replied": "Replied"
+    },
     "errors": {
       "notFound": "This event no longer exists.",
       "statusInvalid": "Choose Going, Maybe, or Can’t go.",
@@ -1535,6 +1572,24 @@
       "phoneRequired": "A guest needs a phone number.",
       "phoneInvalid": "Enter a phone number of 5 to 20 digits."
     }
+  },
+  "FailedMail": {
+    "text": "{count, plural, one {# email} other {# emails}} could not be sent, after trying for most of a day.",
+    "item": "“{subject}”, to {addresses}",
+    "retry": "Try again",
+    "dismiss": "Dismiss",
+    "retrying": "Trying again now.",
+    "tooFast": "You’re going too fast. Try again shortly."
+  },
+  "Wall": {
+    "title": "Photo wall",
+    "heading": "Photo wall: {title}",
+    "scan": "Scan to add your photos",
+    "empty": "Photos will appear here as guests add them.",
+    "photo": "A photo from the album",
+    "fullScreen": "Full screen",
+    "leaveFullScreen": "Leave full screen",
+    "close": "Back to the event"
   },
   "Invites": {
     "title": "Invites",
@@ -1746,6 +1801,7 @@
     "change": "Change my answer",
     "edit": "Edit details",
     "remove": "Remove my RSVP",
+    "removeItems": "{count, plural, one {The photo or video you added to the album goes too.} other {The # photos and videos you added to the album go too.}} Remove your RSVP?",
     "sheet": {
       "title": "Your RSVP",
       "close": "Close"

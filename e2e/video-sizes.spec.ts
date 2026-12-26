@@ -51,7 +51,7 @@ async function filesOf(tile: Locator): Promise<string> {
   return thumb!.replace(/\/video-thumb\.webp$/, "");
 }
 
-// A file the route serves once the worker has stored it.
+// A file the route serves, to the event's host (ADR-0009), once the worker has stored it.
 async function servedWithin(request: APIRequestContext, url: string, ms: number): Promise<Buffer> {
   await expect.poll(async () => (await request.get(url)).status(), { timeout: ms, intervals: [2000], message: `${url} served` }).toBe(200);
   return (await request.get(url)).body();
@@ -86,14 +86,14 @@ test("with the 4K switch on, a 4K HEVC clip gets a 4K copy that plays everywhere
   await expect(tile).toBeVisible({ timeout: 150_000 });
   // Ready with the 1080p copy it needs to play; the 4K copy is never made before that one.
   const files = await filesOf(tile);
-  expect((await request.get(`${files}/video-1080p.mp4`)).status()).toBe(200);
-  await servedWithin(request, `${files}/video-720p.mp4`, 240_000);
-  const fourK = await servedWithin(request, `${files}/video-2160p.mp4`, 240_000);
+  expect((await operator.request.get(`${files}/video-1080p.mp4`)).status()).toBe(200);
+  await servedWithin(operator.request, `${files}/video-720p.mp4`, 240_000);
+  const fourK = await servedWithin(operator.request, `${files}/video-2160p.mp4`, 240_000);
   expect(probeServed(fourK, "app-fresh")).toMatchObject({ codec_name: "h264", width: 3840, height: 2160 });
   await priya.context().close();
 });
 
-test("Make missing sizes gives a video the size its event now asks for, and it stays in the album meanwhile", async ({ browser, request }) => {
+test("Make missing sizes gives a video the size its event now asks for, and it stays in the album meanwhile", async ({ browser }) => {
   test.setTimeout(480_000);
   const link = await createDraft(operator, { ...PAST, title: "Ada’s picnic" });
   await editSettings(operator, (sheet) => videoSize(sheet, "720p").uncheck());
@@ -104,8 +104,8 @@ test("Make missing sizes gives a video the size its event now asks for, and it s
   const tile = readyVideo(mei);
   await expect(tile).toBeVisible({ timeout: 150_000 });
   const files = await filesOf(tile);
-  expect((await request.get(`${files}/video-1080p.mp4`)).status()).toBe(200);
-  expect((await request.get(`${files}/video-720p.mp4`)).status()).toBe(404);
+  expect((await operator.request.get(`${files}/video-1080p.mp4`)).status()).toBe(200);
+  expect((await operator.request.get(`${files}/video-720p.mp4`)).status()).toBe(404);
 
   // The host asks for 720p again: only what is processed afterwards would get it, until the
   // operator makes the missing sizes.
@@ -126,7 +126,7 @@ test("Make missing sizes gives a video the size its event now asks for, and it s
 
   await mei.reload();
   await expect(readyVideo(mei)).toBeVisible();
-  await servedWithin(request, `${files}/video-720p.mp4`, 150_000);
+  await servedWithin(operator.request, `${files}/video-720p.mp4`, 150_000);
   await expect.poll(
     async () => {
       await operator.reload();

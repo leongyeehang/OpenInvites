@@ -955,7 +955,9 @@ test("a former co-host learns nothing of an event's look", async ({ browser, req
   }
 
   await owner.page.goto(`${editor}/hosts`);
-  const row = owner.page.getByRole("listitem").filter({ has: owner.page.getByText("Co-host", { exact: true }) });
+  // Hidden rows count: the open confirmation hides the list from roles, so without them the row reads
+  // as gone at once, before the removal is saved.
+  const row = owner.page.getByRole("listitem", { includeHidden: true }).filter({ has: owner.page.getByText("Co-host", { exact: true }) });
   await row.getByRole("button", { name: "Remove" }).click();
   await owner.page.getByRole("alertdialog").getByRole("button", { name: "Remove", exact: true }).click();
   await expect(row).toHaveCount(0, { timeout: 15_000 });

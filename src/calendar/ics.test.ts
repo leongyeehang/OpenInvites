@@ -13,6 +13,7 @@ const party = {
   timeZone: "Asia/Singapore",
   location: "Ah Ma’s house, 3rd floor",
   description: "Bring nothing.",
+  updatedAt: new Date("2026-09-20T08:00:00Z"),
 };
 
 const lines = (ics: string) => ics.split("\r\n");
@@ -27,6 +28,8 @@ describe("buildIcs", () => {
       "BEGIN:VEVENT",
       "UID:0199a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b@openinvites",
       "DTSTAMP:20260922T120000Z",
+      "LAST-MODIFIED:20260920T080000Z",
+      "SEQUENCE:22665600",
       "DTSTART:20270306T110000Z",
       "DTEND:20270306T140000Z",
       "SUMMARY:Ada’s birthday",
@@ -37,6 +40,12 @@ describe("buildIcs", () => {
       "END:VCALENDAR",
       "",
     ]);
+  });
+
+  it("counts a file given again after a change as the newer, and never below none", () => {
+    const sequence = (updatedAt: string) => Number(lines(buildIcs({ ...party, updatedAt: new Date(updatedAt) }, link, stamped)).find((line) => line.startsWith("SEQUENCE:"))!.slice(9));
+    expect(sequence("2026-09-20T08:00:01Z")).toBeGreaterThan(sequence("2026-09-20T08:00:00Z"));
+    expect(sequence("2025-01-01T00:00:00Z")).toBe(0);
   });
 
   it("puts an event typed in another zone at the same instant", () => {

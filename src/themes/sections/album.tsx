@@ -49,7 +49,7 @@ type ShownBase = { id: string; name: string | null; deletable: boolean; pending:
 type ShownFacts = { details: ShownDetails; takenAt: string | null; takenAtIso: string | null };
 export type ShownPhoto = ShownBase &
   (
-    | ({ kind: "photo"; thumb: string; large: string; width: number; height: number; motion: string | null; motionPending: boolean } & ShownFacts)
+    | ({ kind: "photo"; thumb: string; large: string; download: string; width: number; height: number; motion: string | null; motionPending: boolean } & ShownFacts)
     | ({ kind: "video"; state: "ready"; thumb: string; poster: string; original: string; sizes: ShownSize[]; hdr: boolean; codec: string; durationMs: number; width: number; height: number } & ShownFacts)
     | { kind: "video"; state: "processing" | "failed"; failure: "tooLong" | null }
   );
@@ -494,7 +494,7 @@ function AlbumItems({ style, label, children }: { style: AlbumStyle; label: stri
 }
 
 // The viewer: the photo full screen, the previous and next by the buttons, the arrow keys or a
-// swipe, who added it, a slot's node (M8 ticket 12), Download (the large rendition), Approve where
+// swipe, who added it, a slot's node (M8 ticket 12), Download (the photo at its full size, or a video as added), Approve where
 // this viewer may (M6 ticket 03), which stays on the photo and waits, as the one under its
 // thumbnail does, while that photo is being approved, Delete where this viewer may, and Escape. It
 // shows the item it was opened on or turned to, wherever a refresh moves it, and closes once that
@@ -613,7 +613,7 @@ function Viewer({
                 {slot?.viewer[photo.id]}
                 <a
                   ref={download}
-                  href={photo.kind === "video" ? photo.original : photo.large}
+                  href={photo.kind === "video" ? photo.original : photo.download}
                   download
                   className="inline-flex size-10 items-center justify-center rounded-full hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-white"
                   aria-label={t("download")}
