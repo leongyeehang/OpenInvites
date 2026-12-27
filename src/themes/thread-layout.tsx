@@ -61,7 +61,7 @@ export async function ThreadLayout({
           </div>
         </Glass>
       </header>
-      {notice && <div className="mt-1">{notice}</div>}
+      {notice && <div className="mt-1 empty:hidden">{notice}</div>}
 
       {/* Set on the page itself, so on the veil that keeps bare text readable. */}
       <p className="mx-auto my-3 w-fit rounded-full bg-theme-veil px-3 py-1 text-xs font-medium text-theme-text-faint backdrop-blur-xl">

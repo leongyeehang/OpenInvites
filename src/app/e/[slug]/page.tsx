@@ -13,7 +13,8 @@ import { hostsOf, isHostOf } from "@/events/hosts";
 import { findEventBySlug, findRetiredSlug, recordView } from "@/events/repository";
 import { countsAsView } from "@/events/views";
 import { eventPath, eventUrl, isSlug } from "@/events/slug";
-import { isDated, type EventTime } from "@/events/time";
+import { dayPhase } from "@/events/day";
+import { formatWhenBrief, isDated, type EventTime } from "@/events/time";
 import { deviceInvite, findInviteOnThisDevice } from "@/invites/device";
 import { gateFor } from "@/invites/gate";
 import { letterFor } from "@/invites/invite";
@@ -40,6 +41,7 @@ import { BroadsheetBallot } from "./broadsheet-ballot";
 import { CancelledNotice } from "./cancelled-notice";
 import { CommentForm } from "./comment-form";
 import { RetiredLink } from "./retired-link";
+import { DayNotice } from "./day-notice";
 import { DraftNotice } from "./draft-notice";
 import { LockedPage } from "./locked-page";
 import { NotReady } from "./not-ready";
@@ -225,11 +227,10 @@ export default async function EventPage({ params }: PageProps<"/e/[slug]">) {
   // A guest who may be coming can have their own calendar follow the event (calendar/feed.ts).
   const feed = mine && feedStatus(event, mine.rsvp) ? feedLinks(mine.rsvp.id) : undefined;
   // The same rule the file itself follows: there is nothing to put in a calendar until an event
-  // is published, and nothing worth keeping there once it is called off.
+  // is published, and nothing worth keeping there once it is called off or over.
   const calendar =
-    dated && acceptsRsvps(event.state) ? <AddToCalendar event={dated} link={link} feed={feed} inCard={layout !== "thread"} chips={layout === "thread"} /> : undefined;
+    dated && acceptsRsvps(event.state) && dayPhase(dated, now) !== "after" ? <AddToCalendar event={dated} link={link} feed={feed} inCard={layout !== "thread"} chips={layout === "thread"} /> : undefined;
 
-  const notice = isDraft ? <DraftNotice eventId={event.id} /> : event.state === "cancelled" ? <CancelledNotice /> : undefined;
   // The browser shows the time in the viewer's own zone and counts down to it, from the event's
   // time alone: a client component is sent all it is handed, and the event holds more than a guest
   // should be sent.
@@ -293,6 +294,16 @@ export default async function EventPage({ params }: PageProps<"/e/[slug]">) {
   };
   // Every layout draws the same sections, loaded once, in the host's order (M8 ticket 27).
   const sections = await readySections(sectionPage, await loadSections(sectionPage, arrangement), arrangement);
+  // What the page says before anything else: that it is a draft, or called off, or, on the day and
+  // after, what a guest needs of it then.
+  const drawn = (kind: string) => sections.some(({ placed }) => placed.key === kind);
+  const notice = isDraft ? (
+    <DraftNotice eventId={event.id} />
+  ) : event.state === "cancelled" ? (
+    <CancelledNotice />
+  ) : (
+    time && <DayNotice time={time} now={now} when={formatWhenBrief(time, locale)} location={event.location} schedule={drawn("schedule")} album={drawn("album")} />
+  );
   // How many have replied, and the headcount, are numbers the guest list gives away only with it.
   const open = guestList?.view === "open" ? guestList.counts : undefined;
 

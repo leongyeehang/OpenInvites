@@ -24,9 +24,10 @@ describe("countdownFor", () => {
     expect(countdownFor(party, new Date("2027-03-06T14:00:00Z"))).toEqual({ state: "ended" });
   });
 
-  it("treats an event with no end as over once it has started", () => {
+  it("says an event with no end is happening for the rest of its day, not over as it starts", () => {
     const open = { ...party, endsAt: null };
-    expect(countdownFor(open, new Date("2027-03-06T11:00:01Z"))).toEqual({ state: "ended" });
+    expect(countdownFor(open, new Date("2027-03-06T11:00:01Z"))).toEqual({ state: "now" });
+    expect(countdownFor(open, new Date("2027-03-06T17:00:00Z"))).toEqual({ state: "ended" });
   });
 
   it("lets an all-day event run to the end of its day, wherever that day is", () => {

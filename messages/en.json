@@ -1011,6 +1011,11 @@
     "startsInDays": "{count, plural, one {Starts in 1 day} other {Starts in # days}}",
     "startsInHours": "{count, plural, one {Starts in 1 hour} other {Starts in # hours}}",
     "startsInMinutes": "{count, plural, =0 {Starting now} one {Starts in 1 minute} other {Starts in # minutes}}",
+    "day": {
+      "today": "It’s today",
+      "schedule": "See the schedule",
+      "album": "Go to the album"
+    },
     "happeningNow": "Happening now",
     "ended": "This has ended",
     "yourTime": "That’s {time} where you are.",

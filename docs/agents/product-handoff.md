@@ -127,6 +127,10 @@ For current comparisons, check [Partiful](https://help.partiful.com/en-us/articl
 
 - **`backup.sh`:** one command takes a backup, and another proves that it restores, in a throwaway copy with no way out to the internet ([spec](../../.scratch/recovery/spec.md)).
 
+### Built for 0.13
+
+- **The invitation on its day:** a notice at its top gives the time, the place, the map and the schedule on the day, and leads to the album from the start on ([spec](../../.scratch/event-day/spec.md)). The host's arrangement is left as it is.
+
 Not started: anything with AI, which the founder wants to discuss first, and a hosted service.
 
 ## Engineering findings
@@ -169,7 +173,7 @@ The baseline's own table:
 | 0.10 | Built: what needs a host's attention, past guests, a bring list, calendars that follow, a keepsake page, webhooks, the setup link |
 | 0.11 | Built: one place to run an event, with its people, updates, album and settings |
 | 0.12 | Built, not released: operators can prove recovery |
-| Not placed | The event page adapts over time, which 0.11 was first to be |
+| 0.13 | Built, not released: the event page knows its day, which 0.11 was first to be |
 | 1.0 | Real gatherings and independent installations validate the release |
 | Later | Repeat gatherings, private circles, integrations and sustainable managed hosting |
 

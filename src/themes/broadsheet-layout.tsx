@@ -56,7 +56,7 @@ export async function BroadsheetLayout({
 
   return (
     <main className="mx-auto max-w-5xl px-4 pt-6 pb-16 sm:px-6 sm:pt-10">
-      {notice && <div className="mb-4">{notice}</div>}
+      {notice && <div className="mb-4 empty:hidden">{notice}</div>}
 
       {/* Tracks that never grow to fit a long word or link (the edit link on the receipt), which
           would push the page wider than a phone or squeeze the text beside the ballot. */}

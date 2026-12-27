@@ -61,7 +61,7 @@ export async function PosterLayout({
     // Above an editor's design sheet on a phone, a live copy, half its size: moved, never laid out
     // again, and simply there under reduced motion.
     <main className="mx-auto w-full max-w-[28rem] origin-top pb-8 transition-transform duration-300 ease-out motion-reduce:transition-none design-sheet:max-lg:translate-y-14 design-sheet:max-lg:scale-50 editor-sheet-open:lg:translate-x-[min(0px,calc(50vw-40rem))]">
-      {notice && <div className="px-4 pt-4">{notice}</div>}
+      {notice && <div className="px-4 pt-4 empty:hidden">{notice}</div>}
 
       <PosterHero
         title={event.title}
